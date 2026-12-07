@@ -12,6 +12,8 @@ Download the Windows x64 installer from [Releases](https://github.com/peteraelli
 
 Version **1.1.0.7** supports Windows 10 (1809 or later) and Windows 11, x64. The installer includes the .NET runtime and required playback libraries. Installation requests administrator privileges.
 
+1.1.0.7 > improved image quality, Direct2D and DirectWrite in sync with the display  
+
 ## Features
 
 - Discover OMT and NDI sources in one list and play video with audio.
