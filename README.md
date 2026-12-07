@@ -10,7 +10,7 @@ OMT / NDI Player is licensed under the [MIT License](LICENSE).
 
 Download the Windows x64 installer from [Releases](https://github.com/peteraellig/OMT-NDI-Player/releases/latest).
 
-Version **1.1.0.3** supports Windows 10 (1809 or later) and Windows 11, x64. The installer includes the .NET runtime and required playback libraries. Installation requests administrator privileges.
+Version **1.1.0.7** supports Windows 10 (1809 or later) and Windows 11, x64. The installer includes the .NET runtime and required playback libraries. Installation requests administrator privileges.
 
 ## Features
 
@@ -96,7 +96,7 @@ Install **Inno Setup 7**, then run:
 ./Build-Installer.ps1
 ```
 
-The script publishes a self-contained x64 application and builds `artifacts/installer/OMTplay-1.1.0.3-Setup-x64.exe`. It prints the SHA-256 checksum. An alternative compiler path can be supplied through `-InnoCompiler`.
+The script publishes a self-contained x64 application and builds `artifacts/installer/OMTplay-1.1.0.7-Setup-x64.exe`. It prints the SHA-256 checksum. An alternative compiler path can be supplied through `-InnoCompiler`.
 
 ## License
 

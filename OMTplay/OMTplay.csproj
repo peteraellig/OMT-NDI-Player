@@ -10,7 +10,7 @@
     <ApplicationIcon>OMTplay.ico</ApplicationIcon>
     <PlatformTarget>x64</PlatformTarget>
     <Title>OMTplay</Title>
-    <Version>1.1.0.3</Version>
+    <Version>1.1.0.7</Version>
     <Authors>Peter Aellig; Nicos Manadis</Authors>
     <Company>Peter Aellig / Nicos Manadis</Company>
     <Copyright>(GPL) Peter Aellig / Nicos Manadis</Copyright>
@@ -27,6 +27,10 @@
 <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="NAudio" Version="2.2.1" />
+    <!-- VideoView: monitor-paced display (D3D11 flip-model swapchain + Direct2D) -->
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
+    <PackageReference Include="Vortice.DXGI" Version="3.8.3" />
   </ItemGroup>
 
   <ItemGroup>

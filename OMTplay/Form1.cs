@@ -55,7 +55,7 @@ namespace OMTplay
         private readonly System.Windows.Forms.Timer _discoveryTimer = new() { Interval = 1000 };
         private readonly System.Windows.Forms.Timer _displayTimer = new() { Interval = 15 };
         private readonly object _frameLock = new();
-        private Bitmap? _pendingBitmap;
+        private bool _pendingLabels;
         private string _pendingResolution = "-", _pendingTimestamp = "-";
         private volatile int _receivedChannels;
         private bool _autoConnectPending;
@@ -351,18 +351,13 @@ namespace OMTplay
             _audioInitDone = false;
             _audioPermanentlyDisabled = false; // WICHTIG!
 
-            lock (_frameLock) { _pendingBitmap?.Dispose(); _pendingBitmap = null; }
+            lock (_frameLock) { _pendingLabels = false; }
             _receivedChannels = 0;
             _activeAudioSelection = -1;
             lock (_meterLock) { Array.Clear(_inputPeaks); _meterChannels = 0; }
             _audioMeter.ResetLevels();
             // Video-Image zurücksetzen
-            if (_videoBox.Image != null)
-            {
-                var oldImage = _videoBox.Image;
-                _videoBox.Image = null;
-                oldImage.Dispose();
-            }
+            _videoBox.ClearPicture();
 
             // UI zurücksetzen
             _btnConnect.Enabled = true;
@@ -545,14 +540,16 @@ namespace OMTplay
             }
         }
 
+        // Pictures go straight into the monitor-paced VideoView (copied there);
+        // only the labels are updated by the display timer.
         private void QueueVideoFrame(OMTMediaFrame frame)
         {
-            var bitmap = CreateBitmapFromBGRA(frame);
-            if (bitmap == null) return;
+            if (frame.Data == IntPtr.Zero || frame.Width <= 0 || frame.Height <= 0) return;
+            if (frame.DataLength < (long)Math.Abs(frame.Stride) * frame.Height) return;
+            _videoBox.Submit(frame.Data, frame.Width, frame.Height, frame.Stride, frame.FrameRateN, frame.FrameRateD);
             lock (_frameLock)
             {
-                _pendingBitmap?.Dispose();
-                _pendingBitmap = bitmap;
+                _pendingLabels = true;
                 _pendingResolution = FormatResolution(frame);
                 _pendingTimestamp = FormatTimestamp(frame.Timestamp, frame.FrameRateN, frame.FrameRateD);
             }
@@ -599,68 +596,17 @@ namespace OMTplay
             _audioMeter.UpdatePeaks(peaks, channels);
             lock (_frameLock)
             {
-                if (_pendingBitmap != null)
+                if (_pendingLabels)
                 {
-                    var old = _videoBox.Image;
-                    _videoBox.Image = _pendingBitmap;
-                    _pendingBitmap = null;
+                    _pendingLabels = false;
                     _lblResolution.Text = _pendingResolution;
                     _lblTimestamp.Text = _pendingTimestamp;
-                    old?.Dispose();
                 }
             }
             if (_receivedChannels > 0)
                 _lblAudiochannels.Text = $"Received audio channels: {_receivedChannels}";
         }
 
-
-        // --- Video: Convert BGRA frame to Bitmap (resistant to negative stride) ---
-        private static Bitmap? CreateBitmapFromBGRA(OMTMediaFrame frame)
-        {
-            if (frame.Data == IntPtr.Zero || frame.Width <= 0 || frame.Height <= 0)
-                return null;
-
-            try
-            {
-                int rows = frame.Height;
-                int srcStride = frame.Stride;
-                int absSrcStride = Math.Abs(srcStride);
-
-                int rowBytes = checked(frame.Width * 4);
-                if (absSrcStride < rowBytes || frame.DataLength < (long)absSrcStride * rows) return null;
-
-                var bmp = new Bitmap(frame.Width, frame.Height, PixelFormat.Format32bppRgb);
-                var rect = new Rectangle(0, 0, frame.Width, frame.Height);
-                var bmpData = bmp.LockBits(rect, ImageLockMode.WriteOnly, bmp.PixelFormat);
-
-                try
-                {
-                    int dstStride = bmpData.Stride;
-                    int bytesPerRow = rowBytes;
-                    byte[] rowBuf = new byte[bytesPerRow];
-
-                    for (int y = 0; y < rows; y++)
-                    {
-                        IntPtr srcRow = IntPtr.Add(frame.Data, y * srcStride);
-                        IntPtr dstRow = IntPtr.Add(bmpData.Scan0, y * dstStride);
-
-                        Marshal.Copy(srcRow, rowBuf, 0, bytesPerRow);
-                        Marshal.Copy(rowBuf, 0, dstRow, bytesPerRow);
-                    }
-                }
-                finally
-                {
-                    bmp.UnlockBits(bmpData);
-                }
-
-                return bmp;
-            }
-            catch (ArgumentException ex)
-            {
-                Debug.WriteLine("Bitmap error: " + ex);
-                return null;
-            }
-        }
 
         // --- Connection: Cleanup on form closing ---
         private async void Form1_FormClosing(object? sender, FormClosingEventArgs e)
