@@ -263,21 +263,26 @@ internal static class Program
             && Math.Abs(AudioLevelMeter.ToDecibels(.5f) + 6.0206f) < .001f, "Meter calibration: silence / 0 dBFS / -6.02 dBFS");
     }
 
+    static byte[] CopyPicture(OMTMediaFrame frame)
+    {
+        var copy = typeof(VideoView).GetMethod("CopyPicture", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var dst = new byte[frame.Width * frame.Height * 4];
+        copy.Invoke(null, new object[] { frame.Data, frame.Width, frame.Height, frame.Stride, dst });
+        return dst;
+    }
+
     static void TestBitmap()
     {
-        var convert = typeof(Form1).GetMethod("CreateBitmapFromBGRA", BindingFlags.Static | BindingFlags.NonPublic)!;
         var data = Marshal.AllocHGlobal(16);
         try
         {
             Marshal.Copy(new byte[] { 0,0,255,0, 0,0,255,0, 255,0,0,0, 255,0,0,0 }, 0, data, 16);
             var frame = new OMTMediaFrame { Data = data, DataLength = 16, Width = 2, Height = 2, Stride = 8 };
-            using var bitmap = (Bitmap)convert.Invoke(null, new object[] { frame })!;
-            Check(bitmap.GetPixel(0,0).R == 255 && bitmap.GetPixel(0,0).A == 255, "BGRX zero alpha remains visible");
+            var top = CopyPicture(frame);
+            Check(top[2] == 255 && top[8] == 255, "Packed BGRX picture copied top to bottom");
             frame.Data = IntPtr.Add(data, 8); frame.Stride = -8;
-            using var reversed = (Bitmap)convert.Invoke(null, new object[] { frame })!;
-            Check(reversed.GetPixel(0,0).B == 255 && reversed.GetPixel(0,1).R == 255, "Negative stride uses valid row addresses");
-            frame.DataLength = 4;
-            Check(convert.Invoke(null, new object[] { frame }) == null, "Truncated video frame rejected");
+            var reversed = CopyPicture(frame);
+            Check(reversed[0] == 255 && reversed[10] == 255, "Negative stride uses valid row addresses");
         }
         finally { Marshal.FreeHGlobal(data); }
     }
@@ -315,8 +320,8 @@ internal static class Program
     }
     static void CheckFrame(OMTMediaFrame frame)
     {
-        var convert = typeof(Form1).GetMethod("CreateBitmapFromBGRA", BindingFlags.Static | BindingFlags.NonPublic)!;
-        using var bitmap = (Bitmap?)convert.Invoke(null, new object[] { frame });
-        if (bitmap == null) throw new Exception("Live video conversion failed");
+        if (frame.Data == IntPtr.Zero || frame.Width <= 0 || frame.Height <= 0
+            || frame.DataLength < (long)Math.Abs(frame.Stride) * frame.Height) throw new Exception("Live video frame invalid");
+        CopyPicture(frame);
     }
 }

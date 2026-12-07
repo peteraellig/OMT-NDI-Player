@@ -8,7 +8,7 @@ A Windows desktop player for **Open Media Transport (OMT)** and **NDI** sources,
 
 Download the Windows x64 installer from [Releases](https://github.com/peteraellig/OMT-NDI-Player/releases/latest).
 
-Version **1.1.0.3** supports Windows 10 (1809 or later) and Windows 11, x64. The installer includes the .NET runtime and required playback libraries. Installation requests administrator privileges.
+Version **1.1.0.7** supports Windows 10 (1809 or later) and Windows 11, x64. The installer includes the .NET runtime and required playback libraries. Installation requests administrator privileges.
 
 ## Features
 

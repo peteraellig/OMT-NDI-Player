@@ -50,12 +50,11 @@
             _btnRefresh = new Button();
             _btnDisconnect = new Button();
             _audioMeter = new AudioLevelMeter();
-            _videoBox = new PictureBox();
+            _videoBox = new VideoView();
             linkLabel1 = new LinkLabel();
             linklabel2 = new LinkLabel();
             flowLayoutPanel1.SuspendLayout();
             _buttonSettings.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)_videoBox).BeginInit();
             SuspendLayout();
             // 
             // flowLayoutPanel1
@@ -322,11 +321,9 @@
             // 
             // _videoBox
             // 
-            _videoBox.BorderStyle = BorderStyle.FixedSingle;
             _videoBox.Location = new Point(159, 193);
             _videoBox.Name = "_videoBox";
             _videoBox.Size = new Size(1030, 565);
-            _videoBox.SizeMode = PictureBoxSizeMode.Zoom;
             _videoBox.TabIndex = 10;
             _videoBox.TabStop = false;
             // 
@@ -385,7 +382,6 @@
             flowLayoutPanel1.ResumeLayout(false);
             _buttonSettings.ResumeLayout(false);
             _buttonSettings.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)_videoBox).EndInit();
             ResumeLayout(false);
         }
 
@@ -405,7 +401,7 @@
         private Button _btnDisconnect;
         private Button _btnFullscreen;
         private Button _btnExit;
-        private PictureBox _videoBox;
+        private VideoView _videoBox;
         private Label label1;
         private Button button1;
         private Label label2;
