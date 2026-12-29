@@ -134,13 +134,12 @@ public sealed class AudioLevelMeter : System.Windows.Forms.Control
         base.OnPaint(e);
         bool preview = DesignMode || LicenseManager.UsageMode == LicenseUsageMode.Designtime;
         int visibleChannels = preview ? 8 : activeChannels;
-        if (visibleChannels == 0) return;
         float scale = DeviceDpi / 96f;
         int scaleWidth = showScale ? (int)(30 * scale) : 0;
         int header = Math.Max(Font.Height + 5, (int)(22 * scale));
         int bottom = Height - Font.Height - (int)(7 * scale);
         int barHeight = bottom - header;
-        float columnWidth = (Width - scaleWidth - 3) / (float)visibleChannels;
+        float columnWidth = (Width - scaleWidth - 3) / (float)Math.Max(1, visibleChannels);
         if (barHeight < 4 || columnWidth < 3) return;
         if (showScale) TextRenderer.DrawText(e.Graphics, "dBFS", Font, new Point(0, 0), ForeColor);
         foreach (int db in showScale ? new[] { 0, -6, -12, -18, -24, -36, -48, -60 } : Array.Empty<int>())
@@ -150,7 +149,14 @@ public sealed class AudioLevelMeter : System.Windows.Forms.Control
                 new Rectangle(0, y - Font.Height / 2, scaleWidth - 2, Font.Height), ForeColor,
                 TextFormatFlags.Right | TextFormatFlags.NoPadding);
         }
+        if (visibleChannels == 0)
+        {
+            TextRenderer.DrawText(e.Graphics, "no audio", Font, new Rectangle(scaleWidth, header, Width - scaleWidth, barHeight), ForeColor,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            return;
+        }
         long now = Stopwatch.GetTimestamp();
+        using var clipOffBrush = new SolidBrush(Color.FromArgb(0x55, 0x5a, 0x66));
         using var lowBrush = new SolidBrush(lowLevelColor);
         using var warningBrush = new SolidBrush(warningColor);
         using var highBrush = new SolidBrush(highLevelColor);
@@ -178,7 +184,7 @@ public sealed class AudioLevelMeter : System.Windows.Forms.Control
                 int y = bar.Bottom - 1 - Math.Min(bar.Height - 1, (int)((heldLevel + 60) / 60 * bar.Height));
                 e.Graphics.DrawLine(peakPen, bar.Left, y, bar.Right - 1, y);
             }
-            e.Graphics.FillRectangle(active && now < clipUntil[channel] ? highBrush : Brushes.DimGray,
+            e.Graphics.FillRectangle(active && now < clipUntil[channel] ? highBrush : clipOffBrush,
                 x, header - (int)(6 * scale), width, Math.Max(2, (int)(3 * scale)));
             TextRenderer.DrawText(e.Graphics, (channel + 1).ToString(), Font,
                 new Rectangle(x - 1, bottom + 3, (int)columnWidth, Font.Height), active ? ForeColor : Color.DimGray,

@@ -8,3 +8,6 @@ artifacts/
 
 !**/third_party/omt/bin/
 !**/third_party/omt/bin/**
+
+# working notes, local only
+AGENTS.md

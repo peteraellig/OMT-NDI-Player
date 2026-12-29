@@ -1,31 +1,33 @@
-# OMT / NDI Player
+# FastVideo OMT Player
 
-A Windows desktop player for **Open Media Transport (OMT)** and **NDI** sources, built with C# and Windows Forms. The executable is named **OMTplay**.
+A Windows desktop player for **Open Media Transport (OMT)** and **NDI** sources, built with C# and Windows Forms. Until version 1.1.0.9 it was called OMT / NDI Player (OMTplay). To play files there is a separate program, the [FastVideo Media Player](https://github.com/peteraellig/fast-video-player).
 
-![OMT / NDI Player screenshot](OMTplay/omtplay.png)
+![Player window, version 1.1.0.3](OMTplay/omtplay.png)
 
 ## Download
 
 Download the Windows x64 installer from [Releases](https://github.com/peteraellig/OMT-NDI-Player/releases/latest).
 
-Version **1.1.0.7** supports Windows 10 (1809 or later) and Windows 11, x64. The installer includes the .NET runtime and required playback libraries. Installation requests administrator privileges.
+Version **1.1.0.10** supports Windows 10 (1809 or later) and Windows 11, x64. The installer includes the .NET runtime and required playback libraries. Installation requests administrator privileges. An installed OMTplay is updated and keeps its settings.
 
 ## Features
 
 - Discover OMT and NDI sources in one list and play video with audio.
 - Switch sources with **N** (next) and **P** (previous), including in fullscreen.
-- **F** toggles fullscreen; **Esc** returns to the window.
+- A source that disappears is shown as NO SIGNAL and comes back by itself; the last picture stays meanwhile.
+- Sound follows the Windows default device and evens out the clock difference between sender and sound card.
+- **F** or a double-click on the picture toggles fullscreen; **Esc** returns to the window.
 - Listen to stereo pairs **1/2, 3/4, 5/6, 7/8**, or duplicate any single input channel **1–8** to both speakers.
 - Vertical input audio meters show the received channel count, up to eight channels, independently of the listening selection.
 - Meter colors, thresholds, spacing, peak hold and scale visibility are editable in the Visual Studio designer.
 - OMT video + audio receive rate in Mbit/s; NDI bandwidth displays **n/a** because the standard receive API does not expose network byte counters.
-- Optional automatic connection and fullscreen at startup.
+- Optional automatic connection and fullscreen at startup, by source name or by position in the list.
 - Optional HTTP API with a configurable port and password.
 
 ## Getting started
 
 1. Start an OMT or NDI output on your sender, for example vMix.
-2. Open OMTplay, select a discovered source and click **Connect**.
+2. Open the player, select a discovered source and click **Connect**.
 3. Choose the audio pair or mono channel to monitor.
 4. Open **Settings** to configure startup, receive quality and the API.
 
@@ -44,7 +46,7 @@ Defaults retain normal playback: OMT Default and NDI Highest. These settings do 
 
 ## HTTP API
 
-Enable **API enabled (network)** in Settings and click **SAVE**. The default port is **25901**. The API listens on all network interfaces while enabled. Settings changes apply immediately.
+Enable **API enabled (network)** in Settings and click **Save**. The default port is **25901**. The API listens on all network interfaces while enabled. Settings changes apply immediately.
 
 ```text
 http://127.0.0.1:25901/api/?Function=next
@@ -82,6 +84,9 @@ The project uses NAudio 2.2.1 and the ASP.NET Core shared framework for its HTTP
 ```powershell
 dotnet build OMTplay.SmokeTests/OMTplay.SmokeTests.csproj -c Release -p:Platform=x64 -o artifacts/tests
 ./artifacts/tests/OMTplay.SmokeTests.exe --offline
+./artifacts/tests/OMTplay.SmokeTests.exe --audio
+./artifacts/tests/OMTplay.SmokeTests.exe --restart-omt
+./artifacts/tests/OMTplay.SmokeTests.exe --restart-ndi
 ```
 
 The offline suite exercises audio routing, metering, video conversion, source navigation, fullscreen and HTTP commands/passwords. It creates temporary local OMT sources and requires a working Windows audio output. Omit `--offline` for additional live-source tests; these require available vMix OMT and NDI signals.
@@ -94,7 +99,7 @@ Install **Inno Setup 7**, then run:
 ./Build-Installer.ps1
 ```
 
-The script publishes a self-contained x64 application and builds `artifacts/installer/OMTplay-1.1.0.3-Setup-x64.exe`. It prints the SHA-256 checksum. An alternative compiler path can be supplied through `-InnoCompiler`.
+The script publishes a self-contained x64 application and builds `artifacts/installer/FastVideoOMTPlayer-Setup-<version>.exe`. It prints the SHA-256 checksum. An alternative compiler path can be supplied through `-InnoCompiler`.
 
 ## Credits and third-party notices
 

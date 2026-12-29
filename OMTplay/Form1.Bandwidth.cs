@@ -11,7 +11,7 @@ public partial class Form1
     {
         _bandwidthTimestamp = Stopwatch.GetTimestamp();
         _bandwidthBytes = 0;
-        lblbwidth.Text = "Bandwidth";
+        lblbwidth.Text = "-";
         _sourceTip.SetToolTip(lblbwidth, "Received video + audio data rate in Mbit/s (OMT SDK statistics; excludes network overhead).");
     }
 
@@ -20,8 +20,9 @@ public partial class Form1
         if (!IsConnected) return;
         if (_ndiReceiver != null)
         {
-            lblbwidth.Text = "Bandwidth: n/a";
-            _sourceTip.SetToolTip(lblbwidth, "The NDI SDK used by OMTplay does not expose received network byte counts.");
+            if (lblbwidth.Text == "n/a") return;
+            lblbwidth.Text = "n/a";
+            _sourceTip.SetToolTip(lblbwidth, "The NDI SDK does not expose received network byte counts.");
             return;
         }
         long now = Stopwatch.GetTimestamp();
@@ -37,7 +38,7 @@ public partial class Form1
         catch (Exception ex)
         {
             Debug.WriteLine("Bandwidth statistics: " + ex.Message);
-            lblbwidth.Text = "Bandwidth: n/a";
+            lblbwidth.Text = "n/a";
         }
         _bandwidthTimestamp = now;
     }

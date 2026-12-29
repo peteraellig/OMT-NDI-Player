@@ -29,387 +29,439 @@
         private void InitializeComponent()
         {
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(Form1));
-            flowLayoutPanel1 = new FlowLayoutPanel();
-            _buttonSettings = new Panel();
-            lblbwidth = new Label();
-            help = new Label();
-            label3 = new Label();
-            _lblAudiochannels = new Label();
-            label2 = new Label();
-            button1 = new Button();
-            _btnFullscreen = new Button();
-            _btnExit = new Button();
+            _header = new Panel();
+            _lblResolution = new Chip();
+            lblbwidth = new Chip();
+            _lblTimestamp = new Chip();
+            label3 = new Wordmark();
+            _btnHelp = new FlatButton();
+            button1 = new FlatButton();
+            _btnExit = new FlatButton();
+            _lblVersion = new Label();
+            _lblClock = new Label();
+            _cardSource = new Card();
             _lblStatus = new Label();
-            _btnConnect = new Button();
-            label1 = new Label();
-            _cbAudio = new ComboBox();
-            _cbSources = new ComboBox();
-            _lblTimestamp = new Label();
-            _lblResolution = new Label();
+            _cbSources = new FlatComboBox();
+            _btnRefresh = new FlatButton();
             _lblConnected = new Label();
-            _btnRefresh = new Button();
-            _btnDisconnect = new Button();
+            _btnConnect = new FlatButton();
+            _btnDisconnect = new FlatButton();
+            _cardAudio = new Card();
+            _lblAudiochannels = new Label();
+            _cbAudio = new FlatComboBox();
+            _lblAudioState = new Label();
+            _cardOutput = new Card();
+            _btnFullscreen = new FlatButton();
+            label2 = new Label();
             _audioMeter = new AudioLevelMeter();
             _videoBox = new VideoView();
             linkLabel1 = new LinkLabel();
+            help = new Label();
             linklabel2 = new LinkLabel();
-            flowLayoutPanel1.SuspendLayout();
-            _buttonSettings.SuspendLayout();
+            _header.SuspendLayout();
+            _cardSource.SuspendLayout();
+            _cardAudio.SuspendLayout();
+            _cardOutput.SuspendLayout();
             SuspendLayout();
             // 
-            // flowLayoutPanel1
+            // _header
             // 
-            flowLayoutPanel1.BackColor = Color.Brown;
-            flowLayoutPanel1.Controls.Add(_buttonSettings);
-            flowLayoutPanel1.Location = new Point(2, -1);
-            flowLayoutPanel1.Name = "flowLayoutPanel1";
-            flowLayoutPanel1.Size = new Size(1192, 192);
-            flowLayoutPanel1.TabIndex = 0;
-            // 
-            // _buttonSettings
-            // 
-            _buttonSettings.Anchor = AnchorStyles.None;
-            _buttonSettings.BackColor = Color.DimGray;
-            _buttonSettings.Controls.Add(lblbwidth);
-            _buttonSettings.Controls.Add(help);
-            _buttonSettings.Controls.Add(label3);
-            _buttonSettings.Controls.Add(_lblAudiochannels);
-            _buttonSettings.Controls.Add(label2);
-            _buttonSettings.Controls.Add(button1);
-            _buttonSettings.Controls.Add(_btnFullscreen);
-            _buttonSettings.Controls.Add(_btnExit);
-            _buttonSettings.Controls.Add(_lblStatus);
-            _buttonSettings.Controls.Add(_btnConnect);
-            _buttonSettings.Controls.Add(label1);
-            _buttonSettings.Controls.Add(_cbAudio);
-            _buttonSettings.Controls.Add(_cbSources);
-            _buttonSettings.Controls.Add(_lblTimestamp);
-            _buttonSettings.Controls.Add(_lblResolution);
-            _buttonSettings.Controls.Add(_lblConnected);
-            _buttonSettings.Controls.Add(_btnRefresh);
-            _buttonSettings.Controls.Add(_btnDisconnect);
-            _buttonSettings.Location = new Point(0, 0);
-            _buttonSettings.Margin = new Padding(0);
-            _buttonSettings.Name = "_buttonSettings";
-            _buttonSettings.Size = new Size(1194, 190);
-            _buttonSettings.TabIndex = 0;
-            // 
-            // lblbwidth
-            // 
-            lblbwidth.BackColor = SystemColors.Control;
-            lblbwidth.Font = new Font("Segoe UI", 11.25F);
-            lblbwidth.Location = new Point(175, 46);
-            lblbwidth.Name = "lblbwidth";
-            lblbwidth.Size = new Size(152, 30);
-            lblbwidth.TabIndex = 26;
-            lblbwidth.Text = "Bandwidth";
-            lblbwidth.TextAlign = ContentAlignment.MiddleLeft;
-            // 
-            // help
-            // 
-            help.ForeColor = Color.White;
-            help.Location = new Point(361, 155);
-            help.Name = "help";
-            help.Size = new Size(347, 35);
-            help.TabIndex = 25;
-            help.Text = "N: next source    P: previous source\r\nF: fullscreen on/off    Esc: leave fullscreen";
-            help.TextAlign = ContentAlignment.MiddleCenter;
-            // 
-            // label3
-            // 
-            label3.BackColor = Color.Black;
-            label3.Font = new Font("Segoe UI Semibold", 18F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            label3.ForeColor = Color.White;
-            label3.Location = new Point(-2, 0);
-            label3.Name = "label3";
-            label3.Size = new Size(1196, 35);
-            label3.TabIndex = 24;
-            label3.Text = "OMT / NDI Player";
-            label3.TextAlign = ContentAlignment.MiddleCenter;
-            // 
-            // _lblAudiochannels
-            // 
-            _lblAudiochannels.BackColor = SystemColors.Control;
-            _lblAudiochannels.Font = new Font("Segoe UI", 11.25F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            _lblAudiochannels.Location = new Point(8, 118);
-            _lblAudiochannels.Name = "_lblAudiochannels";
-            _lblAudiochannels.Size = new Size(319, 30);
-            _lblAudiochannels.TabIndex = 22;
-            _lblAudiochannels.Text = "Audio Channels (max. 8)";
-            _lblAudiochannels.TextAlign = ContentAlignment.MiddleLeft;
-            // 
-            // label2
-            // 
-            label2.ForeColor = Color.White;
-            label2.Location = new Point(865, 155);
-            label2.Name = "label2";
-            label2.Size = new Size(183, 23);
-            label2.TabIndex = 17;
-            label2.Text = "label2";
-            label2.TextAlign = ContentAlignment.MiddleCenter;
-            // 
-            // button1
-            // 
-            button1.BackColor = Color.LimeGreen;
-            button1.FlatAppearance.BorderSize = 0;
-            button1.FlatStyle = FlatStyle.Flat;
-            button1.Location = new Point(1094, 159);
-            button1.Name = "button1";
-            button1.Size = new Size(85, 24);
-            button1.TabIndex = 16;
-            button1.Text = "settings";
-            button1.UseVisualStyleBackColor = false;
-            button1.Click += button1_Click;
-            // 
-            // _btnFullscreen
-            // 
-            _btnFullscreen.BackColor = SystemColors.Control;
-            _btnFullscreen.FlatAppearance.BorderSize = 0;
-            _btnFullscreen.FlatStyle = FlatStyle.Flat;
-            _btnFullscreen.Location = new Point(865, 55);
-            _btnFullscreen.Name = "_btnFullscreen";
-            _btnFullscreen.Size = new Size(183, 90);
-            _btnFullscreen.TabIndex = 1;
-            _btnFullscreen.Text = "Fullscreen / →Esc returns";
-            _btnFullscreen.UseVisualStyleBackColor = false;
-            // 
-            // _btnExit
-            // 
-            _btnExit.BackColor = Color.FromArgb(192, 0, 0);
-            _btnExit.FlatAppearance.BorderSize = 0;
-            _btnExit.FlatStyle = FlatStyle.Flat;
-            _btnExit.ForeColor = Color.White;
-            _btnExit.Location = new Point(1094, 58);
-            _btnExit.Name = "_btnExit";
-            _btnExit.Size = new Size(90, 90);
-            _btnExit.TabIndex = 0;
-            _btnExit.Text = "Exit";
-            _btnExit.UseVisualStyleBackColor = false;
-            // 
-            // _lblStatus
-            // 
-            _lblStatus.BackColor = SystemColors.Control;
-            _lblStatus.Font = new Font("Segoe UI", 11.25F);
-            _lblStatus.Location = new Point(361, 82);
-            _lblStatus.Name = "_lblStatus";
-            _lblStatus.Size = new Size(347, 30);
-            _lblStatus.TabIndex = 5;
-            _lblStatus.Text = "Status:";
-            _lblStatus.TextAlign = ContentAlignment.MiddleLeft;
-            // 
-            // _btnConnect
-            // 
-            _btnConnect.BackColor = Color.PowderBlue;
-            _btnConnect.FlatAppearance.BorderSize = 0;
-            _btnConnect.FlatStyle = FlatStyle.Flat;
-            _btnConnect.Font = new Font("Segoe UI Semibold", 12F, FontStyle.Bold);
-            _btnConnect.Location = new Point(725, 53);
-            _btnConnect.Name = "_btnConnect";
-            _btnConnect.Size = new Size(90, 90);
-            _btnConnect.TabIndex = 3;
-            _btnConnect.Text = "Connect";
-            _btnConnect.UseVisualStyleBackColor = false;
-            // 
-            // label1
-            // 
-            label1.AutoSize = true;
-            label1.Font = new Font("Segoe UI", 11.25F);
-            label1.ForeColor = Color.White;
-            label1.Location = new Point(8, 158);
-            label1.Name = "label1";
-            label1.Size = new Size(52, 20);
-            label1.TabIndex = 14;
-            label1.Text = "Audio:";
-            // 
-            // _cbAudio
-            // 
-            _cbAudio.AccessibleName = "Audio channel selection";
-            _cbAudio.DropDownStyle = ComboBoxStyle.DropDownList;
-            _cbAudio.FlatStyle = FlatStyle.Flat;
-            _cbAudio.Font = new Font("Segoe UI", 11.25F);
-            _cbAudio.Items.AddRange(new object[] { "Stereo 1/2", "Stereo 3/4", "Stereo 5/6", "Stereo 7/8", "Mono 1 → L+R", "Mono 2 → L+R", "Mono 3 → L+R", "Mono 4 → L+R", "Mono 5 → L+R", "Mono 6 → L+R", "Mono 7 → L+R", "Mono 8 → L+R" });
-            _cbAudio.Location = new Point(72, 155);
-            _cbAudio.Name = "_cbAudio";
-            _cbAudio.Size = new Size(255, 28);
-            _cbAudio.TabIndex = 10;
-            _cbAudio.SelectedIndexChanged += AudioSelectionChanged;
-            // 
-            // _cbSources
-            // 
-            _cbSources.DropDownWidth = 600;
-            _cbSources.FlatStyle = FlatStyle.Flat;
-            _cbSources.Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            _cbSources.FormattingEnabled = true;
-            _cbSources.Location = new Point(453, 122);
-            _cbSources.Name = "_cbSources";
-            _cbSources.Size = new Size(255, 23);
-            _cbSources.TabIndex = 9;
-            _cbSources.Text = "select source";
-            // 
-            // _lblTimestamp
-            // 
-            _lblTimestamp.BackColor = SystemColors.Control;
-            _lblTimestamp.Font = new Font("Segoe UI", 11.25F);
-            _lblTimestamp.Location = new Point(8, 82);
-            _lblTimestamp.Name = "_lblTimestamp";
-            _lblTimestamp.Size = new Size(319, 30);
-            _lblTimestamp.TabIndex = 8;
-            _lblTimestamp.Text = "Timestamp ";
-            _lblTimestamp.TextAlign = ContentAlignment.MiddleLeft;
+            _header.Controls.Add(_lblResolution);
+            _header.Controls.Add(lblbwidth);
+            _header.Controls.Add(_lblTimestamp);
+            _header.Controls.Add(label3);
+            _header.Controls.Add(_btnHelp);
+            _header.Controls.Add(button1);
+            _header.Controls.Add(_btnExit);
+            _header.Controls.Add(_lblVersion);
+            _header.Controls.Add(_lblClock);
+            _header.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _header.BackColor = Color.FromArgb(27, 68, 120);
+            _header.Location = new Point(0, 0);
+            _header.Name = "_header";
+            _header.Size = new Size(1196, 58);
+            _header.Paint += HeaderPaint;
             // 
             // _lblResolution
             // 
-            _lblResolution.BackColor = SystemColors.Control;
-            _lblResolution.Font = new Font("Segoe UI", 11.25F);
-            _lblResolution.Location = new Point(8, 46);
+            _lblResolution.Caption = "Format";
+            _lblResolution.Text = "-";
+            _lblResolution.Font = new Font("Segoe UI", 9.75F);
+            _lblResolution.Location = new Point(14, 17);
             _lblResolution.Name = "_lblResolution";
-            _lblResolution.Size = new Size(152, 30);
-            _lblResolution.TabIndex = 7;
-            _lblResolution.Text = "Resolution";
-            _lblResolution.TextAlign = ContentAlignment.MiddleLeft;
+            _lblResolution.Size = new Size(122, 24);
             // 
-            // _lblConnected
+            // lblbwidth
             // 
-            _lblConnected.BackColor = SystemColors.Control;
-            _lblConnected.Font = new Font("Segoe UI", 9.75F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            _lblConnected.ForeColor = Color.Red;
-            _lblConnected.Location = new Point(361, 46);
-            _lblConnected.Name = "_lblConnected";
-            _lblConnected.Size = new Size(347, 30);
-            _lblConnected.TabIndex = 6;
-            _lblConnected.Text = "Disconnected";
-            _lblConnected.TextAlign = ContentAlignment.MiddleLeft;
+            lblbwidth.Caption = "Rate";
+            lblbwidth.Text = "-";
+            lblbwidth.Font = new Font("Segoe UI", 9.75F);
+            lblbwidth.Location = new Point(142, 17);
+            lblbwidth.Name = "lblbwidth";
+            lblbwidth.Size = new Size(134, 24);
+            // 
+            // _lblTimestamp
+            // 
+            _lblTimestamp.Caption = "Time";
+            _lblTimestamp.Text = "-";
+            _lblTimestamp.Font = new Font("Segoe UI", 9.75F);
+            _lblTimestamp.Location = new Point(282, 17);
+            _lblTimestamp.Name = "_lblTimestamp";
+            _lblTimestamp.Size = new Size(140, 24);
+            // 
+            // label3
+            // 
+            label3.Anchor = AnchorStyles.Top;
+            label3.Text = "FastVideo OMT Player";
+            label3.Location = new Point(458, 6);
+            label3.Name = "label3";
+            label3.Size = new Size(280, 46);
+            // 
+            // _btnHelp
+            // 
+            _btnHelp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _btnHelp.Text = "? Help";
+            _btnHelp.TabIndex = 6;
+            _btnHelp.Font = new Font("Segoe UI Semibold", 9.75F);
+            _btnHelp.Location = new Point(776, 14);
+            _btnHelp.Name = "_btnHelp";
+            _btnHelp.Size = new Size(70, 30);
+            _btnHelp.Click += HelpClick;
+            // 
+            // button1
+            // 
+            button1.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            button1.Text = "Settings";
+            button1.TabIndex = 7;
+            button1.Font = new Font("Segoe UI Semibold", 9.75F);
+            button1.Location = new Point(854, 14);
+            button1.Name = "button1";
+            button1.Size = new Size(84, 30);
+            button1.Click += button1_Click;
+            // 
+            // _btnExit
+            // 
+            _btnExit.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _btnExit.Text = "Exit";
+            _btnExit.TabIndex = 8;
+            _btnExit.Font = new Font("Segoe UI Semibold", 9.75F);
+            _btnExit.Location = new Point(946, 14);
+            _btnExit.Name = "_btnExit";
+            _btnExit.Size = new Size(60, 30);
+            // 
+            // _lblVersion
+            // 
+            _lblVersion.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _lblVersion.ForeColor = Color.FromArgb(210, 228, 250);
+            _lblVersion.Font = new Font("Segoe UI", 9F);
+            _lblVersion.Text = "version";
+            _lblVersion.TextAlign = ContentAlignment.MiddleRight;
+            _lblVersion.Location = new Point(1012, 9);
+            _lblVersion.Name = "_lblVersion";
+            _lblVersion.Size = new Size(174, 18);
+            // 
+            // _lblClock
+            // 
+            _lblClock.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _lblClock.ForeColor = Color.White;
+            _lblClock.Font = new Font("Segoe UI", 9.75F);
+            _lblClock.Text = "clock";
+            _lblClock.TextAlign = ContentAlignment.MiddleRight;
+            _lblClock.Location = new Point(1012, 27);
+            _lblClock.Name = "_lblClock";
+            _lblClock.Size = new Size(174, 22);
+            // 
+            // _cardSource
+            // 
+            _cardSource.Controls.Add(_lblStatus);
+            _cardSource.Controls.Add(_cbSources);
+            _cardSource.Controls.Add(_btnRefresh);
+            _cardSource.Controls.Add(_lblConnected);
+            _cardSource.Controls.Add(_btnConnect);
+            _cardSource.Controls.Add(_btnDisconnect);
+            _cardSource.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _cardSource.Title = "Source";
+            _cardSource.Location = new Point(8, 66);
+            _cardSource.Name = "_cardSource";
+            _cardSource.Size = new Size(640, 104);
+            // 
+            // _lblStatus
+            // 
+            _lblStatus.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _lblStatus.ForeColor = Color.White;
+            _lblStatus.AutoEllipsis = true;
+            _lblStatus.Text = "searching sources...";
+            _lblStatus.TextAlign = ContentAlignment.MiddleLeft;
+            _lblStatus.Location = new Point(84, 6);
+            _lblStatus.Name = "_lblStatus";
+            _lblStatus.Size = new Size(544, 22);
+            // 
+            // _cbSources
+            // 
+            _cbSources.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _cbSources.AccessibleName = "Source";
+            _cbSources.Font = new Font("Segoe UI", 9.75F);
+            _cbSources.DropDownWidth = 600;
+            _cbSources.FormattingEnabled = true;
+            _cbSources.Text = "select source";
+            _cbSources.TabIndex = 0;
+            _cbSources.Location = new Point(12, 33);
+            _cbSources.Name = "_cbSources";
+            _cbSources.Size = new Size(386, 28);
             // 
             // _btnRefresh
             // 
-            _btnRefresh.BackColor = SystemColors.Control;
-            _btnRefresh.FlatAppearance.BorderSize = 0;
-            _btnRefresh.FlatStyle = FlatStyle.Flat;
-            _btnRefresh.Font = new Font("Segoe UI", 11.25F);
-            _btnRefresh.Location = new Point(361, 117);
+            _btnRefresh.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _btnRefresh.Text = "Refresh";
+            _btnRefresh.TabIndex = 1;
+            _btnRefresh.Font = new Font("Segoe UI", 9.75F);
+            _btnRefresh.Location = new Point(406, 32);
             _btnRefresh.Name = "_btnRefresh";
-            _btnRefresh.Size = new Size(86, 30);
-            _btnRefresh.TabIndex = 4;
-            _btnRefresh.Text = "refresh";
-            _btnRefresh.UseVisualStyleBackColor = false;
+            _btnRefresh.Size = new Size(84, 30);
+            // 
+            // _lblConnected
+            // 
+            _lblConnected.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _lblConnected.ForeColor = Color.White;
+            _lblConnected.AutoEllipsis = true;
+            _lblConnected.Font = new Font("Segoe UI Semibold", 9.75F);
+            _lblConnected.Text = "\u25A0 DISCONNECTED";
+            _lblConnected.TextAlign = ContentAlignment.MiddleLeft;
+            _lblConnected.Location = new Point(12, 70);
+            _lblConnected.Name = "_lblConnected";
+            _lblConnected.Size = new Size(478, 24);
+            // 
+            // _btnConnect
+            // 
+            _btnConnect.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _btnConnect.BackColor = Color.FromArgb(60, 207, 94);
+            _btnConnect.LineColor = Color.FromArgb(212, 247, 220);
+            _btnConnect.ForeColor = Color.FromArgb(11, 37, 71);
+            _btnConnect.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+            _btnConnect.Text = "\u25B6 Connect";
+            _btnConnect.TabIndex = 2;
+            _btnConnect.Location = new Point(500, 32);
+            _btnConnect.Name = "_btnConnect";
+            _btnConnect.Size = new Size(128, 62);
             // 
             // _btnDisconnect
             // 
-            _btnDisconnect.BackColor = Color.LightCoral;
-            _btnDisconnect.FlatAppearance.BorderSize = 0;
-            _btnDisconnect.FlatStyle = FlatStyle.Flat;
-            _btnDisconnect.Font = new Font("Segoe UI Semibold", 9.75F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            _btnDisconnect.Location = new Point(725, 54);
+            _btnDisconnect.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _btnDisconnect.BackColor = Color.FromArgb(179, 38, 30);
+            _btnDisconnect.LineColor = Color.FromArgb(255, 155, 148);
+            _btnDisconnect.ForeColor = Color.White;
+            _btnDisconnect.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+            _btnDisconnect.Text = "\u25A0 Disconnect";
+            _btnDisconnect.TabIndex = 3;
+            _btnDisconnect.Visible = false;
+            _btnDisconnect.Location = new Point(500, 32);
             _btnDisconnect.Name = "_btnDisconnect";
-            _btnDisconnect.Size = new Size(90, 90);
-            _btnDisconnect.TabIndex = 2;
-            _btnDisconnect.Text = "Disconnect";
-            _btnDisconnect.UseVisualStyleBackColor = false;
+            _btnDisconnect.Size = new Size(128, 62);
+            // 
+            // _cardAudio
+            // 
+            _cardAudio.Controls.Add(_lblAudiochannels);
+            _cardAudio.Controls.Add(_cbAudio);
+            _cardAudio.Controls.Add(_lblAudioState);
+            _cardAudio.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _cardAudio.Title = "Audio";
+            _cardAudio.Location = new Point(656, 66);
+            _cardAudio.Name = "_cardAudio";
+            _cardAudio.Size = new Size(300, 104);
+            // 
+            // _lblAudiochannels
+            // 
+            _lblAudiochannels.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _lblAudiochannels.ForeColor = Color.White;
+            _lblAudiochannels.Text = "";
+            _lblAudiochannels.TextAlign = ContentAlignment.MiddleRight;
+            _lblAudiochannels.Location = new Point(84, 6);
+            _lblAudiochannels.Name = "_lblAudiochannels";
+            _lblAudiochannels.Size = new Size(204, 22);
+            // 
+            // _cbAudio
+            // 
+            _cbAudio.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _cbAudio.AccessibleName = "Audio channel selection";
+            _cbAudio.DropDownStyle = ComboBoxStyle.DropDownList;
+            _cbAudio.Font = new Font("Segoe UI", 9.75F);
+            _cbAudio.TabIndex = 4;
+            _cbAudio.Items.AddRange(new object[] { "Stereo 1/2", "Stereo 3/4", "Stereo 5/6", "Stereo 7/8", "Mono 1 → L+R", "Mono 2 → L+R", "Mono 3 → L+R", "Mono 4 → L+R", "Mono 5 → L+R", "Mono 6 → L+R", "Mono 7 → L+R", "Mono 8 → L+R" });
+            _cbAudio.SelectedIndexChanged += AudioSelectionChanged;
+            _cbAudio.Location = new Point(12, 33);
+            _cbAudio.Name = "_cbAudio";
+            _cbAudio.Size = new Size(276, 28);
+            // 
+            // _lblAudioState
+            // 
+            _lblAudioState.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _lblAudioState.ForeColor = Color.FromArgb(210, 228, 250);
+            _lblAudioState.AutoEllipsis = true;
+            _lblAudioState.Text = "Output: Windows default";
+            _lblAudioState.TextAlign = ContentAlignment.MiddleLeft;
+            _lblAudioState.Location = new Point(12, 70);
+            _lblAudioState.Name = "_lblAudioState";
+            _lblAudioState.Size = new Size(276, 24);
+            // 
+            // _cardOutput
+            // 
+            _cardOutput.Controls.Add(_btnFullscreen);
+            _cardOutput.Controls.Add(label2);
+            _cardOutput.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _cardOutput.Location = new Point(964, 66);
+            _cardOutput.Name = "_cardOutput";
+            _cardOutput.Size = new Size(224, 104);
+            // 
+            // _btnFullscreen
+            // 
+            _btnFullscreen.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _btnFullscreen.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+            _btnFullscreen.Text = "Fullscreen";
+            _btnFullscreen.TabIndex = 5;
+            _btnFullscreen.Location = new Point(12, 12);
+            _btnFullscreen.Name = "_btnFullscreen";
+            _btnFullscreen.Size = new Size(200, 50);
+            // 
+            // label2
+            // 
+            label2.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            label2.ForeColor = Color.FromArgb(210, 228, 250);
+            label2.Text = "Automatic start: off";
+            label2.TextAlign = ContentAlignment.MiddleCenter;
+            label2.Location = new Point(12, 70);
+            label2.Name = "label2";
+            label2.Size = new Size(200, 24);
             // 
             // _audioMeter
             // 
+            _audioMeter.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
             _audioMeter.AccessibleName = "Input audio channels 1 to 8, dBFS";
-            _audioMeter.BackColor = Color.DimGray;
-            _audioMeter.ForeColor = Color.White;
-            _audioMeter.ImeMode = ImeMode.Off;
-            _audioMeter.Location = new Point(3, 193);
-            _audioMeter.Name = "_audioMeter";
+            _audioMeter.BackColor = Color.FromArgb(42, 90, 152);
+            _audioMeter.ForeColor = Color.FromArgb(210, 228, 250);
+            _audioMeter.LowLevelColor = Color.FromArgb(50, 205, 50);
+            _audioMeter.WarningColor = Color.FromArgb(255, 216, 74);
+            _audioMeter.HighLevelColor = Color.FromArgb(255, 59, 48);
             _audioMeter.PeakHoldMilliseconds = 1500;
-            _audioMeter.Size = new Size(147, 565);
-            _audioMeter.TabIndex = 19;
-            _audioMeter.TabStop = false;
+            _audioMeter.Location = new Point(8, 178);
+            _audioMeter.Name = "_audioMeter";
+            _audioMeter.Size = new Size(152, 574);
             // 
             // _videoBox
             // 
-            _videoBox.Location = new Point(159, 193);
-            _videoBox.Name = "_videoBox";
-            _videoBox.Size = new Size(1030, 565);
-            _videoBox.TabIndex = 10;
+            _videoBox.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             _videoBox.TabStop = false;
+            _videoBox.Location = new Point(168, 178);
+            _videoBox.Name = "_videoBox";
+            _videoBox.Size = new Size(1020, 574);
             // 
             // linkLabel1
             // 
             linkLabel1.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            linkLabel1.BackColor = SystemColors.ControlDark;
-            linkLabel1.Font = new Font("Segoe UI", 8.25F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            linkLabel1.ForeColor = Color.Black;
+            linkLabel1.BackColor = Color.FromArgb(11, 37, 71);
+            linkLabel1.ForeColor = Color.FromArgb(210, 228, 250);
+            linkLabel1.LinkColor = Color.White;
+            linkLabel1.ActiveLinkColor = Color.White;
+            linkLabel1.VisitedLinkColor = Color.White;
+            linkLabel1.Font = new Font("Segoe UI", 8.25F);
+            linkLabel1.UseCompatibleTextRendering = true;
             linkLabel1.LinkArea = new LinkArea(29, 11);
-            linkLabel1.Location = new Point(3, 760);
-            linkLabel1.Name = "linkLabel1";
-            linkLabel1.Size = new Size(609, 24);
-            linkLabel1.TabIndex = 20;
-            linkLabel1.TabStop = true;
             linkLabel1.Text = "Open Media Transport (OMT) · MIT License";
             linkLabel1.TextAlign = ContentAlignment.MiddleLeft;
-            linkLabel1.UseCompatibleTextRendering = true;
+            linkLabel1.TabIndex = 9;
+            linkLabel1.Location = new Point(8, 757);
+            linkLabel1.Name = "linkLabel1";
+            linkLabel1.Size = new Size(300, 22);
             linkLabel1.LinkClicked += linkLabel1_LinkClicked;
+            // 
+            // help
+            // 
+            help.Anchor = AnchorStyles.Bottom;
+            help.ForeColor = Color.FromArgb(210, 228, 250);
+            help.Font = new Font("Segoe UI", 8.25F);
+            help.Text = "N next source   ·   P previous source   ·   F or double-click fullscreen   ·   Esc window";
+            help.TextAlign = ContentAlignment.MiddleCenter;
+            help.Location = new Point(312, 757);
+            help.Name = "help";
+            help.Size = new Size(500, 22);
             // 
             // linklabel2
             // 
-            linklabel2.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            linklabel2.BackColor = SystemColors.ControlDark;
-            linklabel2.Font = new Font("Segoe UI", 8.25F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            linklabel2.ForeColor = Color.Black;
+            linklabel2.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            linklabel2.BackColor = Color.FromArgb(11, 37, 71);
+            linklabel2.ForeColor = Color.FromArgb(210, 228, 250);
+            linklabel2.LinkColor = Color.White;
+            linklabel2.ActiveLinkColor = Color.White;
+            linklabel2.VisitedLinkColor = Color.White;
+            linklabel2.Font = new Font("Segoe UI", 8.25F);
+            linklabel2.UseCompatibleTextRendering = true;
             linklabel2.LinkArea = new LinkArea(48, 18);
-            linklabel2.Location = new Point(603, 760);
-            linklabel2.Name = "linklabel2";
-            linklabel2.Size = new Size(591, 24);
-            linklabel2.TabIndex = 21;
-            linklabel2.TabStop = true;
             linklabel2.Text = "NDI® is a registered trademark of Vizrt NDI AB · https://ndi.video/";
             linklabel2.TextAlign = ContentAlignment.MiddleRight;
-            linklabel2.UseCompatibleTextRendering = true;
+            linklabel2.TabIndex = 10;
+            linklabel2.Location = new Point(816, 757);
+            linklabel2.Name = "linklabel2";
+            linklabel2.Size = new Size(372, 22);
             linklabel2.LinkClicked += linklabel2_LinkClicked;
             // 
             // Form1
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = Color.Black;
+            BackColor = Color.FromArgb(11, 37, 71);
             ClientSize = new Size(1196, 784);
+            Controls.Add(_header);
+            Controls.Add(_cardSource);
+            Controls.Add(_cardAudio);
+            Controls.Add(_cardOutput);
             Controls.Add(_audioMeter);
             Controls.Add(_videoBox);
-            Controls.Add(linklabel2);
             Controls.Add(linkLabel1);
-            Controls.Add(flowLayoutPanel1);
+            Controls.Add(help);
+            Controls.Add(linklabel2);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             Icon = (Icon)resources.GetObject("$this.Icon");
-            MinimumSize = new Size(1036, 716);
+            MaximizeBox = false;
             Name = "Form1";
             StartPosition = FormStartPosition.CenterScreen;
-            Text = "Form1";
+            Text = "FastVideo OMT Player";
             Load += Form1_Load;
-            flowLayoutPanel1.ResumeLayout(false);
-            _buttonSettings.ResumeLayout(false);
-            _buttonSettings.PerformLayout();
+            _header.ResumeLayout(false);
+            _cardSource.ResumeLayout(false);
+            _cardAudio.ResumeLayout(false);
+            _cardOutput.ResumeLayout(false);
             ResumeLayout(false);
         }
 
         #endregion
 
-        private FlowLayoutPanel flowLayoutPanel1;
-        private Panel _buttonSettings;
-        private ComboBox _cbSources;
-        private ComboBox _cbAudio;
-        private AudioLevelMeter _audioMeter;
-        private Label _lblTimestamp;
-        private Label _lblResolution;
-        private Label _lblConnected;
+        private Panel _header;
+        private Chip _lblResolution;
+        private Chip lblbwidth;
+        private Chip _lblTimestamp;
+        private Wordmark label3;
+        private FlatButton _btnHelp;
+        private FlatButton button1;
+        private FlatButton _btnExit;
+        private Label _lblVersion;
+        private Label _lblClock;
+        private Card _cardSource;
         private Label _lblStatus;
-        private Button _btnRefresh;
-        private Button _btnConnect;
-        private Button _btnDisconnect;
-        private Button _btnFullscreen;
-        private Button _btnExit;
-        private VideoView _videoBox;
-        private Label label1;
-        private Button button1;
-        private Label label2;
-        private LinkLabel linkLabel1;
-        private LinkLabel linklabel2;
+        private FlatComboBox _cbSources;
+        private FlatButton _btnRefresh;
+        private Label _lblConnected;
+        private FlatButton _btnConnect;
+        private FlatButton _btnDisconnect;
+        private Card _cardAudio;
         private Label _lblAudiochannels;
-        private Label label3;
+        private FlatComboBox _cbAudio;
+        private Label _lblAudioState;
+        private Card _cardOutput;
+        private FlatButton _btnFullscreen;
+        private Label label2;
+        private AudioLevelMeter _audioMeter;
+        private VideoView _videoBox;
+        private LinkLabel linkLabel1;
         private Label help;
-        private Label lblbwidth;
+        private LinkLabel linklabel2;
     }
 }

@@ -48,9 +48,18 @@ public sealed class VideoView : Control
     {
         public byte[] Data = Array.Empty<byte>();
         public int Width, Height, Stride;
+        /// <summary>Height of the whole picture (2 × Height for a field).</summary>
+        public int DisplayHeight;
+        /// <summary>-1 progressive, 0 top field, 1 bottom field.</summary>
+        public int Field = -1;
         public double Fps;
         public long Seq;
     }
+
+    // Interlaced source: every woven frame becomes two field pictures (bob,
+    // top field first) at twice the frame rate, so the queue counts fields and
+    // its limits double. 1 = progressive, 2 = fields.
+    private volatile int _perFrame = 1;
 
     // ---- queue (receive thread → render thread) ----
     private readonly object _lock = new();
@@ -96,31 +105,68 @@ public sealed class VideoView : Control
 
     /// <summary>Copies one BGRA/BGRX picture into the queue. Any thread; the
     /// caller's buffer may be reused as soon as this returns.</summary>
-    public void Submit(IntPtr data, int width, int height, int stride, int rateN, int rateD)
+    public void Submit(IntPtr data, int width, int height, int stride, int rateN, int rateD, bool interlaced = false)
     {
         if (data == IntPtr.Zero || width <= 0 || height <= 0) return;
         int rowBytes = width * 4;
         if (Math.Abs(stride) < rowBytes) return;
-        int size = rowBytes * height;
+        double fps = rateN > 0 && rateD > 0 ? (double)rateN / rateD : 0;
 
+        if (interlaced && height >= 2)
+        {
+            _perFrame = 2;
+            // rateN/rateD is the frame rate: two fields per frame, top first.
+            for (int field = 0; field < 2; field++)
+            {
+                int fieldH = (height - field + 1) / 2;
+                var f = Rent(rowBytes * fieldH);
+                CopyField(data, width, height, stride, field, f.Data);
+                f.Width = width; f.Height = fieldH; f.Stride = rowBytes;
+                f.DisplayHeight = height; f.Field = field; f.Fps = fps * 2;
+                Enqueue(f);
+            }
+        }
+        else
+        {
+            _perFrame = 1;
+            var f = Rent(rowBytes * height);
+            CopyPicture(data, width, height, stride, f.Data);
+            f.Width = width; f.Height = height; f.Stride = rowBytes;
+            f.DisplayHeight = height; f.Field = -1; f.Fps = fps;
+            Enqueue(f);
+        }
+    }
+
+    private Frame Rent(int size)
+    {
         Frame f;
         lock (_lock) f = _pool.Count > 0 ? _pool.Pop() : new Frame();
         if (f.Data.Length < size) f.Data = GC.AllocateUninitializedArray<byte>(size, pinned: true);
-        CopyPicture(data, width, height, stride, f.Data);
-        f.Width = width; f.Height = height; f.Stride = rowBytes;
-        f.Fps = rateN > 0 && rateD > 0 ? (double)rateN / rateD : 0;
+        return f;
+    }
 
+    private void Enqueue(Frame f)
+    {
         lock (_lock)
         {
             f.Seq = ++_seq;
             _queue.Enqueue(f);
             // Hard limit (render thread stalled, window hidden): drop the oldest.
-            while (_queue.Count > MaxQueue)
+            while (_queue.Count > MaxQueue * _perFrame)
             {
                 _pool.Push(_queue.Dequeue());
                 Interlocked.Increment(ref _dropped);
             }
         }
+    }
+
+    /// <summary>Rows <paramref name="field"/>, field+2, field+4 … of a woven
+    /// picture into a packed BGRA array (one field, top to bottom).</summary>
+    internal static void CopyField(IntPtr data, int width, int height, int stride, int field, byte[] dst)
+    {
+        int rowBytes = width * 4;
+        for (int y = field, i = 0; y < height; y += 2, i++)
+            Marshal.Copy(IntPtr.Add(data, y * stride), dst, i * rowBytes, rowBytes);
     }
 
     /// <summary>Rows top to bottom into a packed BGRA array (stride may be
@@ -141,6 +187,7 @@ public sealed class VideoView : Control
         lock (_lock)
         {
             while (_queue.Count > 0) _pool.Push(_queue.Dequeue());
+            _pool.Clear();   // up to 20 pictures: after a 4K source some 600 MB would stay in use
             _clearRequested = true;
         }
     }
@@ -201,7 +248,7 @@ public sealed class VideoView : Control
             }
             catch (Exception ex)
             {
-                Debug.WriteLine("VideoView: " + ex);
+                AppLog.Error("Video display", ex);
                 Thread.Sleep(500);
             }
             finally
@@ -326,13 +373,17 @@ public sealed class VideoView : Control
             int queued;
             lock (_lock)
             {
+                // Limits count pictures; with fields there are two per frame.
+                int pf = _perFrame, lo = Prebuffer * pf, hi = MaxTarget * pf;
+                target = Math.Clamp(target, lo, hi);
+                if (pf == 2 && (target & 1) != 0) target++;   // whole frames: keep field order
                 if (_clearRequested)
                 {
                     _clearRequested = false;
                     if (_shown != null) { _pool.Push(_shown); _shown = null; }
                     started = false;
                     acc = 0;
-                    target = Prebuffer;
+                    target = lo;
                 }
                 if (!started && _queue.Count >= target)
                 {
@@ -361,7 +412,7 @@ public sealed class VideoView : Control
                         due = _queue.Count;
                         started = false;
                         acc = 0;
-                        if (target < MaxTarget) target++;
+                        target = Math.Min(hi, target + pf);
                     }
                     for (var i = 0; i < due; i++)
                     {
@@ -375,7 +426,8 @@ public sealed class VideoView : Control
                     windowMin = Math.Min(windowMin, _queue.Count);
                     if (++windowLen >= 100)
                     {
-                        if (windowMin > target && _queue.Count > 0)
+                        // A whole frame (both fields) so the field order stays.
+                        for (var i = 0; i < pf && windowMin > target && _queue.Count > 0; i++)
                         {
                             _pool.Push(_queue.Dequeue());
                             Interlocked.Increment(ref _dropped); stDrops++;
@@ -399,7 +451,8 @@ public sealed class VideoView : Control
             if (tNow - statStart >= 5 * freq)
             {
                 if (_shown != null)
-                    StatsLog($"video presented={stPresented} displayHz={DisplayHz:F2} srcFps={_shown.Fps:F2} {_shown.Width}x{_shown.Height} " +
+                    // Not on this thread: a slow disk or virus scanner must not cost a refresh.
+                    LogLater($"video presented={stPresented} displayHz={DisplayHz:F2} srcFps={_shown.Fps:F2} {_shown.Width}x{_shown.DisplayHeight}{(_shown.Field >= 0 ? " fields" : "")} " +
                              $"repeats={stRepeats} drops={stDrops} lateWakes={stLate} buffer={target} queueMin/Max={stQMin}/{stQMax} " +
                              $"maxRefreshGapMs={stMaxDt * 1000:F1} maxDrawMs={stMaxWork:F1}");
                 statStart = tNow;
@@ -409,21 +462,9 @@ public sealed class VideoView : Control
         }
     }
 
-    private static readonly string LogPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OMTplay", "video-stats.log");
-
     /// <summary>One line into %LocalAppData%\OMTplay\video-stats.log (kept below ~1 MB).</summary>
-    private static void StatsLog(string line)
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(LogPath)!);
-            var fi = new FileInfo(LogPath);
-            if (fi.Exists && fi.Length > 1_000_000) File.Move(LogPath, LogPath + ".old", true);
-            File.AppendAllText(LogPath, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {line}{Environment.NewLine}");
-        }
-        catch { }
-    }
+    private static void LogLater(string line) =>
+        ThreadPool.UnsafeQueueUserWorkItem(static text => AppLog.Append("video-stats.log", text), line, false);
 
     private void DoResize()
     {
@@ -455,13 +496,16 @@ public sealed class VideoView : Control
         {
             var size = _target!.PixelSize;
             float tw = size.Width, th = size.Height;
-            var scale = Math.Min(tw / f.Width, th / f.Height);
-            float w = f.Width * scale, h = f.Height * scale;
+            var scale = Math.Min(tw / f.Width, th / f.DisplayHeight);
+            float w = f.Width * scale, h = f.DisplayHeight * scale;
             float x = (tw - w) / 2f, y = (th - h) / 2f;
+            // Bob: a field is stretched to the full height and moved half a frame
+            // line up (top field) or down (bottom field), so both line up in space.
+            if (f.Field >= 0) y += (f.Field == 0 ? -0.5f : 0.5f) * h / f.DisplayHeight;
             // 1:1 when the picture fits exactly, otherwise cubic (sharper than
             // linear when 720p is shown on a 1080 screen).
-            var mode = scale == 1f ? Vortice.Direct2D1.InterpolationMode.NearestNeighbor
-                                   : Vortice.Direct2D1.InterpolationMode.HighQualityCubic;
+            var mode = scale == 1f && f.Field < 0 ? Vortice.Direct2D1.InterpolationMode.NearestNeighbor
+                                                  : Vortice.Direct2D1.InterpolationMode.HighQualityCubic;
             dc.DrawBitmap(_picture, new Rect(x, y, w, h), 1f, mode, null, null);
         }
         dc.EndDraw().CheckError();

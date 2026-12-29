@@ -9,8 +9,13 @@
     <StartupObject>OMTplay.Program</StartupObject>
     <ApplicationIcon>OMTplay.ico</ApplicationIcon>
     <PlatformTarget>x64</PlatformTarget>
-    <Title>OMTplay</Title>
-    <Version>1.1.0.7</Version>
+    <!-- each monitor with its own scaling: fullscreen stays 1:1 on a second screen -->
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <!-- FastVideo OMT Player since 1.1.0.10 (before: OMTplay.exe, "OMT / NDI Player"); project and namespace stay OMTplay -->
+    <AssemblyName>fastvideo-omt-player</AssemblyName>
+    <Product>FastVideo OMT Player</Product>
+    <AssemblyTitle>FastVideo OMT Player</AssemblyTitle>
+    <Version>1.1.0.10</Version>
     <Authors>Peter Aellig; Nicos Manadis</Authors>
     <Company>Peter Aellig / Nicos Manadis</Company>
     <Copyright>(GPL) Peter Aellig / Nicos Manadis</Copyright>
@@ -22,6 +27,7 @@
     <None Update="third_party\ndi\*.txt;third_party\ndi\*.pdf" Link="licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     <None Update="third_party\omt\LICENSE.txt" Link="licenses\OMT-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     <Content Include="OMTplay.ico" />
+    <EmbeddedResource Include="logo_text.png" LogicalName="logo_text.png" />
   </ItemGroup>
 
 <ItemGroup>

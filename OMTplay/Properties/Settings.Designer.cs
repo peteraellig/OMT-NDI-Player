@@ -52,6 +52,27 @@ namespace OMTplay.Properties {
             set => this["ApiPort"] = value;
         }
         
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string StartSourceName {
+            get => (string)this["StartSourceName"];
+            set => this["StartSourceName"] = value;
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("0")]
+        public int AudioSelection {
+            get => (int)this["AudioSelection"];
+            set => this["AudioSelection"] = value;
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool SettingsUpgraded {
+            get => (bool)this["SettingsUpgraded"];
+            set => this["SettingsUpgraded"] = value;
+        }
+
         public static Settings Default {
             get {
                 return defaultInstance;

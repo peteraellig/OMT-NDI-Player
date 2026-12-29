@@ -12,7 +12,7 @@ public partial class Form1
     private bool _executingApi;
     private volatile string _apiPassword = "";
 
-    public async Task<bool> ConfigureApiAsync(bool enabled, int port, string password = "")
+    public async Task<bool> ConfigureApiAsync(bool enabled, int port, string password = "", bool quiet = false)
     {
         if (enabled && _api != null && _apiPort == port)
         {
@@ -70,7 +70,8 @@ public partial class Form1
             catch (Exception ex)
             {
                 if (replacement != null) await replacement.DisposeAsync();
-                MessageBox.Show(this, $"API could not start on port {port}:\n{ex.Message}", "API", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (quiet) AddNotice($"API could not start on port {port}", ex);
+                else MessageBox.Show(this, $"API could not start on port {port}:\n{ex.Message}", "API", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return false;
             }
         }

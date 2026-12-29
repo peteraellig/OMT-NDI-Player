@@ -1,22 +1,25 @@
 ; Compile with Inno Setup 7, or run Build-Installer.ps1 to publish and compile.
 #define PublishDir SourcePath + "artifacts\publish\win-x64"
-#define AppVersion GetVersionNumbersString(PublishDir + "\OMTplay.exe")
+#define AppVersion GetVersionNumbersString(PublishDir + "\fastvideo-omt-player.exe")
+#define AppName "FastVideo OMT Player"
+#define AppExe "fastvideo-omt-player.exe"
 
 [Setup]
+; same AppId as OMTplay: the setup updates an installed OMTplay (its folder stays, exe and shortcuts are replaced)
 AppId={{38B96392-A52D-4EFE-86D3-B51F57F1E91C}
-AppName=OMTplay
+AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=Peter Aellig
 AppPublisherURL=https://www.tvcrew.ch
-DefaultDirName={autopf}\OMTplay
+DefaultDirName={autopf}\{#AppName}
 DisableProgramGroupPage=yes
-UninstallDisplayIcon={app}\OMTplay.exe
+UninstallDisplayIcon={app}\{#AppExe}
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 PrivilegesRequired=admin
 OutputDir=artifacts\installer
-OutputBaseFilename=OMTplay-{#AppVersion}-Setup-x64
+OutputBaseFilename=FastVideoOMTPlayer-Setup-{#AppVersion}
 SetupIconFile=OMTplay.ico
 Compression=lzma2
 SolidCompression=yes
@@ -37,9 +40,16 @@ Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Source: "OMTplay\third_party\omt\LICENSE.txt"; DestDir: "{app}\licenses"; DestName: "OMT-LICENSE.txt"; Flags: ignoreversion
 Source: "installer\licenses\*.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 
+[InstallDelete]
+; the program was called OMTplay until 1.1.0.9
+Type: files; Name: "{app}\OMTplay.exe"
+Type: files; Name: "{app}\OMTplay.dll.config"
+Type: files; Name: "{autoprograms}\OMTplay.lnk"
+Type: files; Name: "{autodesktop}\OMTplay.lnk"
+
 [Icons]
-Name: "{autoprograms}\OMTplay"; Filename: "{app}\OMTplay.exe"; WorkingDir: "{app}"
-Name: "{autodesktop}\OMTplay"; Filename: "{app}\OMTplay.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\OMTplay.exe"; Description: "{cm:LaunchProgram,OMTplay}"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent

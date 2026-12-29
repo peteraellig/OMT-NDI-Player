@@ -1,14 +1,6 @@
-using libomtnet;
-using NAudio.CoreAudioApi;
-using NAudio.Wasapi;
-using NAudio.Wave;
-using System;
 using System.Diagnostics;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
-using System.Threading;
-using System.Windows.Forms;
+using libomtnet;
 
 namespace OMTplay
 {
@@ -25,19 +17,8 @@ namespace OMTplay
         private Thread? _rxThread;
         private CancellationTokenSource? _cts;
 
-        // --- Audio (NAudio) ---
-        private IWavePlayer? _waveOut;
-        private BufferedWaveProvider? _audioBuffer;
-        private bool _audioInitDone = false;
-
-        // Incoming (from OMT/vMix)
-        private int _inputChannels = 2;       // actual input channels
-        private int _inputSampleRate = 48000; // 48kHz
-
-        // Output device capabilities
-        private bool _deviceAcceptsFloat = true;
-        private bool _audioPermanentlyDisabled = false;
-
+        // --- Audio: buffer with clock compensation, follows the Windows default device ---
+        private readonly AudioOutput _audio = new();
 
         // --- Fullscreen state ---
         private bool _isFullscreen = false; // Aktueller Vollbildzustand (NICHT in Settings!)
@@ -46,38 +27,58 @@ namespace OMTplay
 
         // 0..3: stereo pairs; 4..11: individual input channels duplicated to L/R.
         private volatile int _audioSelection;
-        private int _activeAudioSelection = -1;
         private readonly object _meterLock = new();
         private readonly float[] _inputPeaks = new float[8];
         private int _meterChannels;
 
 
         private readonly System.Windows.Forms.Timer _discoveryTimer = new() { Interval = 1000 };
-        private readonly System.Windows.Forms.Timer _displayTimer = new() { Interval = 15 };
+        private readonly System.Windows.Forms.Timer _displayTimer = new() { Interval = 33 };
         private readonly object _frameLock = new();
         private bool _pendingLabels;
         private string _pendingResolution = "-", _pendingTimestamp = "-";
         private volatile int _receivedChannels;
         private bool _autoConnectPending;
+        private long _sourcesChangedAt;
+        private string _notice = "";            // startup problem, shown beside the source count
+
+        // Signal watch: both libraries connect again by themselves when a source comes back;
+        // meanwhile the last picture stays and the state line says so.
+        private const int SignalTimeoutMs = 2000;
+        private long _lastFrameTick;            // receive thread -> window
+        private long _connectedAt;
+        private bool _hadSignal, _signalLost;
         private bool _cursorHidden;
         private Rectangle _videoBounds;
-        private DockStyle _videoDock;
-        private FormWindowState _oldWindowState;
+        private AnchorStyles _videoAnchor;
+        private int _videoDpi;
         private string? _connectedAddress;
 
-        public void SetLabelText(string text)
-        {
-            label2.Text = text;
-        }
+        public void ShowAutoStart() => label2.Text = AutoStartText();
 
+        public const string AppTitle = "FastVideo OMT Player";
+
+        private static string AutoStartText() =>
+            "Automatic start: " + (Properties.Settings.Default.StartFullscreen ? "on" : "off");
 
         public Form1()
         {
             InitializeComponent();
             ResetBandwidth();
-            _cbAudio.SelectedIndex = 0;
+            _cbAudio.SelectedIndex = Math.Clamp(Properties.Settings.Default.AudioSelection, 0, _cbAudio.Items.Count - 1);
             _cbSources.DropDown += (_, _) => SizeSourceDropdown();
             _cbSources.SelectedIndexChanged += (_, _) => _sourceTip.SetToolTip(_cbSources, _cbSources.Text);
+
+            // The keys N, P and F work again as soon as something is chosen (the source field takes text).
+            _cbSources.SelectionChangeCommitted += (_, _) => BeginInvoke(() => _videoBox.Focus());
+            _cbAudio.SelectionChangeCommitted += (_, _) =>
+            {
+                Properties.Settings.Default.AudioSelection = _cbAudio.SelectedIndex;
+                SettingsStore.Save();
+                BeginInvoke(() => _videoBox.Focus());
+            };
+            _videoBox.DoubleClick += (_, _) => ToggleFullscreen();
+            _videoBox.MouseDown += (_, _) => _videoBox.Focus();
 
             _displayTimer.Tick += (_, _) => DisplayLatestFrame();
             _displayTimer.Start();
@@ -95,6 +96,51 @@ namespace OMTplay
 
         }
 
+        // --- UI: Window has one fixed size (designed layout), no maximise ---
+        // Was FixedSingle with maximise allowed and a smaller MinimumSize:
+        // maximising / Win+Up / double-click on the title bar stretched the
+        // window while the controls kept their designed positions.
+        private Size _windowSize;
+
+        private void LockWindowSize()
+        {
+            // A small or strongly scaled screen: the picture gets smaller, all controls stay reachable.
+            var area = Screen.FromControl(this).WorkingArea;
+            Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+            MaximizeBox = false;
+            _windowSize = Size;
+            MinimumSize = MaximumSize = _windowSize;
+        }
+
+        // Fullscreen needs the whole screen: lift the limits, set them again on exit.
+        private void UnlockWindowSize()
+        {
+            MaximumSize = Size.Empty;
+            MinimumSize = Size.Empty;
+        }
+
+        // Maximised from outside (Win+Up, taskbar, another program): back to normal, centred.
+        // (WM_SIZE with SIZE_MAXIMIZED: comes even when the fixed size does not change.)
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg == 0x0005 && m.WParam == 2 && !_isFullscreen && _windowSize != Size.Empty && IsHandleCreated)
+                BeginInvoke(() =>
+                {
+                    if (_isFullscreen || WindowState != FormWindowState.Maximized) return;
+                    WindowState = FormWindowState.Normal;
+                    CenterToScreen();
+                });
+        }
+
+        protected override void OnDpiChanged(DpiChangedEventArgs e)
+        {
+            if (_isFullscreen) { base.OnDpiChanged(e); return; }
+            UnlockWindowSize();
+            base.OnDpiChanged(e);
+            LockWindowSize();
+        }
+
         // --- UI: Fullscreen toggle ---
         private void ToggleFullscreen()
         {
@@ -110,13 +156,13 @@ namespace OMTplay
                 _isFullscreen = true; // Setze den lokalen Zustand auf true
                 _oldBorderStyle = this.FormBorderStyle;
                 _oldBounds = this.Bounds;
-                _oldWindowState = WindowState;
                 _videoBounds = _videoBox.Bounds;
-                _videoDock = _videoBox.Dock;
+                _videoAnchor = _videoBox.Anchor;
+                _videoDpi = DeviceDpi;
+                UnlockWindowSize();
                 FormBorderStyle = FormBorderStyle.None;
                 WindowState = FormWindowState.Maximized;
-                flowLayoutPanel1.Visible = false;
-                linkLabel1.Visible = linklabel2.Visible = _audioMeter.Visible = false;
+                ShowControls(false);
                 _videoBox.Dock = DockStyle.Fill;
                 _videoBox.Focus();
                 Cursor.Hide();
@@ -129,19 +175,23 @@ namespace OMTplay
                 WindowState = FormWindowState.Normal;
                 this.Location = _oldBounds.Location;
                 this.Size = _oldBounds.Size;
-                flowLayoutPanel1.Visible = true;
-                linkLabel1.Visible = linklabel2.Visible = _audioMeter.Visible = true;
-                flowLayoutPanel1.BringToFront();
-                flowLayoutPanel1.Dock = DockStyle.Top;
-
-                _videoBox.Dock = _videoDock;
-                _videoBox.Bounds = _videoBounds;
-                WindowState = _oldWindowState;
+                ShowControls(true);
+                _videoBox.Dock = DockStyle.None;
+                _videoBox.Anchor = _videoAnchor;
+                float zoom = (float)DeviceDpi / _videoDpi;   // scaling changed meanwhile
+                _videoBox.Bounds = new Rectangle((int)(_videoBounds.X * zoom), (int)(_videoBounds.Y * zoom),
+                    (int)(_videoBounds.Width * zoom), (int)(_videoBounds.Height * zoom));
+                WindowState = FormWindowState.Normal;
+                if (_windowSize != Size.Empty) { Size = _windowSize; MinimumSize = MaximumSize = _windowSize; }
                 if (_cursorHidden) { Cursor.Show(); _cursorHidden = false; }
                 this.PerformLayout();
-
-
             }
+        }
+
+        private void ShowControls(bool visible)
+        {
+            foreach (Control control in Controls)
+                if (control != _videoBox) control.Visible = visible;
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -152,6 +202,12 @@ namespace OMTplay
             if (keyData == Keys.Escape && _isFullscreen)
             {
                 ToggleFullscreen();
+                return true;
+            }
+            if (keyData == Keys.Enter && ActiveControl == _cbSources && !_cbSources.DroppedDown)
+            {
+                ConnectSelected();
+                _videoBox.Focus();
                 return true;
             }
             if (!editing)
@@ -182,77 +238,117 @@ namespace OMTplay
         // --- Connection: Form load, OMT discovery initialization ---
         private async void Form1_Load(object? sender, EventArgs e)
         {
-            Text = $"OMTplay {Application.ProductVersion.Split('+')[0]}  - Peter Aellig";
-            _btnDisconnect.Visible = false;
-            label2.Text = Properties.Settings.Default.StartFullscreen ? "Fullscreenmode active" : "Fullscreenmode OFF";
+            string version = Application.ProductVersion.Split('+')[0];
+            Text = AppTitle;
+            _lblVersion.Text = $"version {version} | Peter Aellig";
+            Theme.StyleTitleBar(this);
+            LockWindowSize();
+            CenterToScreen();
+            ActiveControl = _videoBox;
+            label2.Text = AutoStartText();
             _autoConnectPending = Properties.Settings.Default.StartFullscreen;
-            try
-            {
-                _discovery = OMTDiscovery.GetInstance();
-
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, "Failed to initialize OMT discovery: " + ex.Message,
-                    "OMT Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+            // Problems at the start are written into the window: a message box would keep an
+            // unattended player waiting for a click.
+            try { _discovery = OMTDiscovery.GetInstance(); }
+            catch (Exception ex) { AddNotice("OMT not available", ex); }
             try { _ndiDiscovery = new NdiDiscovery(); }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, "NDI unavailable. OMT remains available.\n" + ex.Message,
-                    "NDI", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
+            catch (Exception ex) { AddNotice("NDI not available", ex); }
             RefreshSources();
             _discoveryTimer.Start();
-            await ConfigureApiAsync(Properties.Settings.Default.ApiEnabled, Properties.Settings.Default.ApiPort, Properties.Settings.Default.ApiPassword);
+            await ConfigureApiAsync(Properties.Settings.Default.ApiEnabled, Properties.Settings.Default.ApiPort, Properties.Settings.Default.ApiPassword, quiet: true);
         }
+
+        private void AddNotice(string text, Exception ex)
+        {
+            AppLog.Error(text, ex);
+            _notice += "   \u26A0 " + text;
+        }
+
+        // OMT first, then NDI, each by name. A source that is connected stays in the list while it is
+        // off: before, the selection jumped to another source and "connect" switched over to it.
+        private static string[] SortSources(IEnumerable<string> names) => names.Distinct()
+            .OrderBy(x => x.StartsWith(NdiPrefix) ? 1 : 0).ThenBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray();
+
+        private const string OmtPrefix = "[OMT] ", NdiPrefix = "[NDI] ";
+
+        public string[] KnownSources() => _cbSources.Items.Cast<string>().ToArray();
 
         private void RefreshSources()
         {
             try
             {
-                var selected = _cbSources.SelectedItem as string;
                 if (_cbSources.DroppedDown) return;
                 var ndi = _ndiDiscovery?.GetSources() ?? Array.Empty<NdiSource>();
-                _ndiSources = ndi.GroupBy(x => "[NDI] " + x.Name).ToDictionary(g => g.Key, g => g.First());
-                var addresses = (_discovery?.GetAddresses() ?? Array.Empty<string>())
-                    .Select(x => "[OMT] " + x).OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
-                    .Concat(_ndiSources.Keys.OrderBy(x => x, StringComparer.OrdinalIgnoreCase)).ToArray();
-                if (!_cbSources.Items.Cast<string>().SequenceEqual(addresses))
-                {
-                    _cbSources.BeginUpdate();
-                    try
-                    {
-                        _cbSources.Items.Clear();
-                        _cbSources.Items.AddRange(addresses);
-                        int index = Array.IndexOf(addresses, selected);
-                        _cbSources.SelectedIndex = index >= 0 ? index : (addresses.Length > 0 ? 0 : -1);
-                    }
-                    finally { _cbSources.EndUpdate(); }
-                }
-                _lblStatus.Text = $"Discovered {addresses.Length} source(s)";
-                int desired = Math.Max(1, Properties.Settings.Default.SelectedSource) - 1;
-                if (_autoConnectPending && desired < addresses.Length)
-                {
-                    _autoConnectPending = false;
-                    _cbSources.SelectedIndex = desired;
-                    ConnectSelected();
-                    if (IsConnected) ToggleFullscreen();
-                }
+                _ndiSources = ndi.GroupBy(x => NdiPrefix + x.Name).ToDictionary(g => g.Key, g => g.First());
+                var found = SortSources((_discovery?.GetAddresses() ?? Array.Empty<string>())
+                    .Select(x => OmtPrefix + x).Concat(_ndiSources.Keys));
+                ShowSources(found);
+                _lblStatus.Text = (found.Length == 1 ? "1 source found" : $"{found.Length} sources found") + _notice;
+                TryAutoConnect(found);
             }
-            catch (Exception ex) { _lblStatus.Text = "Discovery error: " + ex.Message; }
+            catch (Exception ex)
+            {
+                AppLog.Error("Discovery", ex);
+                _lblStatus.Text = "\u26A0 Discovery error: " + ex.Message;
+            }
         }
 
+        private void ShowSources(string[] found)
+        {
+            var addresses = _connectedAddress == null ? found : SortSources(found.Append(_connectedAddress));
+            if (_cbSources.Items.Cast<string>().SequenceEqual(addresses)) return;
+            _sourcesChangedAt = Environment.TickCount64;
+            var selected = _cbSources.SelectedItem as string;
+            string typed = _cbSources.Text;
+            bool typing = selected == null && typed.StartsWith("omt:", StringComparison.OrdinalIgnoreCase);
+            _cbSources.BeginUpdate();
+            try
+            {
+                _cbSources.Items.Clear();
+                _cbSources.Items.AddRange(addresses);
+                int index = Array.IndexOf(addresses, selected ?? typed);
+                if (index < 0 && !typing && addresses.Length > 0) index = 0;
+                _cbSources.SelectedIndex = index;
+                if (index < 0) _cbSources.Text = typing ? typed : "";
+            }
+            finally { _cbSources.EndUpdate(); }
+        }
 
+        // Automatic start: by name as soon as this source appears. By number only after the list
+        // has been quiet for 3 s - sources are found one after the other, and the first one found
+        // was taken for "number 1" although it moved down later.
+        private void TryAutoConnect(string[] found)
+        {
+            if (!_autoConnectPending) return;
+            string name = Properties.Settings.Default.StartSourceName;
+            int index = Math.Max(1, Properties.Settings.Default.SelectedSource) - 1;
+            if (name.Length > 0)
+            {
+                index = Array.IndexOf(found, name);
+                if (index < 0) { _lblStatus.Text += "   \u00B7   waiting for " + name; return; }
+            }
+            else if (index >= found.Length || Environment.TickCount64 - _sourcesChangedAt < 3000)
+            {
+                _lblStatus.Text += $"   \u00B7   automatic start with number {index + 1}";
+                return;
+            }
+            _autoConnectPending = false;
+            _cbSources.SelectedItem = found[index];
+            ConnectSelected(quiet: true);
+            if (IsConnected && !_isFullscreen) ToggleFullscreen();
+        }
 
         // --- Connection: Connect to selected source ---
-        private void ConnectSelected()
+        private void ConnectSelected() => ConnectSelected(quiet: _executingApi || _isFullscreen);
+
+        /// <param name="quiet">No message box (automatic start, API, fullscreen).</param>
+        private void ConnectSelected(bool quiet)
         {
             string address = _cbSources.SelectedItem as string ?? _cbSources.Text.Trim();
             if (string.IsNullOrWhiteSpace(address) ||
                 (_cbSources.SelectedItem == null && !address.StartsWith("omt://", StringComparison.OrdinalIgnoreCase)))
             {
-                MessageBox.Show(this, "Please select a source.");
+                if (!quiet) MessageBox.Show(this, "Please select a source.", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -260,10 +356,12 @@ namespace OMTplay
             {
                 DisconnectCore(preserveFullscreen: true);
 
-                bool isNdi = _ndiSources.TryGetValue(address, out var ndiSource);
-                if (isNdi) _ndiReceiver = new NdiReceiver(ndiSource!, Properties.Settings.Default.NdiLowBandwidth);
+                // An NDI source that is off right now: its name is enough, NDI finds it when it is back.
+                if (address.StartsWith(NdiPrefix))
+                    _ndiReceiver = new NdiReceiver(_ndiSources.GetValueOrDefault(address) ?? new NdiSource(address[NdiPrefix.Length..], ""),
+                        Properties.Settings.Default.NdiLowBandwidth);
                 else _receiver = new OMTReceive(
-                    address.StartsWith("[OMT] ") ? address[6..] : address,
+                    address.StartsWith(OmtPrefix) ? address[OmtPrefix.Length..] : address,
                     OMTFrameType.Video | OMTFrameType.Audio,
                     OMTPreferredVideoFormat.BGRA, OMTReceiveFlags.None);
                 if (_receiver != null)
@@ -278,8 +376,9 @@ namespace OMTplay
                 _cts = new CancellationTokenSource();
                 var token = _cts.Token;
                 var receiver = _receiver;
-                _audioInitDone = false;
-                _audioPermanentlyDisabled = false;
+                _hadSignal = _signalLost = false;
+                _connectedAt = Environment.TickCount64;
+                Interlocked.Exchange(ref _lastFrameTick, 0);
                 var ndiReceiver = _ndiReceiver;
                 _rxThread = new Thread(() => { if (ndiReceiver != null) ReceiveNdiLoop(ndiReceiver, token); else ReceiveLoop(receiver!, token); })
                 {
@@ -291,21 +390,19 @@ namespace OMTplay
                 UpdateBandwidth();
 
                 // UI: Update button states after connect
-                _btnConnect.Enabled = false;
                 _btnConnect.Visible = false;
                 _btnDisconnect.Visible = true;
-                _btnDisconnect.Enabled = true;
-
-                _lblStatus.Text = "Connected: " + address;
-                _lblConnected.Text = $"Connected: {address}";
-                _lblResolution.Text = "-";
-                _lblTimestamp.Text = "-";
-                _lblConnected.ForeColor = Color.Green;
+                _lblResolution.Text = _lblTimestamp.Text = "-";
+                ShowState("\u25CF CONNECTING   " + address);
+                KeepDisplayOn(true);
+                AppLog.Write("connect " + address);
             }
             catch (Exception ex)
             {
+                AppLog.Error("Connect " + address, ex);
                 Disconnect();
-                if (!_executingApi) MessageBox.Show(this, "Connect error: " + ex.Message, "OMT Error",
+                ShowState("\u26A0 CONNECT ERROR   " + ex.Message, warning: true);
+                if (!quiet) MessageBox.Show(this, "Connect error: " + ex.Message, AppTitle,
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
@@ -316,6 +413,7 @@ namespace OMTplay
         private void DisconnectCore(bool preserveFullscreen)
         {
             _autoConnectPending = false;
+            if (IsConnected) AppLog.Write("disconnect " + _connectedAddress);
             if (_isFullscreen && !preserveFullscreen) ToggleFullscreen();
             try
             {
@@ -338,82 +436,36 @@ namespace OMTplay
             try { _ndiReceiver?.Dispose(); }
             finally { _ndiReceiver = null; }
 
-            // Audio KOMPLETT zurücksetzen
-            try
-            {
-                _waveOut?.Stop();
-
-                _waveOut?.Dispose();
-            }
-            catch { }
-            _waveOut = null;
-            _audioBuffer = null;
-            _audioInitDone = false;
-            _audioPermanentlyDisabled = false; // WICHTIG!
+            _audio.Close();
 
             lock (_frameLock) { _pendingLabels = false; }
             _receivedChannels = 0;
-            _activeAudioSelection = -1;
             lock (_meterLock) { Array.Clear(_inputPeaks); _meterChannels = 0; }
             _audioMeter.ResetLevels();
             // Video-Image zurücksetzen
             _videoBox.ClearPicture();
 
             // UI zurücksetzen
-            _btnConnect.Enabled = true;
             _btnConnect.Visible = true;
             _btnDisconnect.Visible = false;
-            _btnDisconnect.Enabled = false;
-
-            _lblConnected.Text = "Disconnected";
-            _lblConnected.ForeColor = Color.Red;
-            _lblResolution.Text = "Resolution";
-            _lblTimestamp.Text = "Timestamp";
-            _lblAudiochannels.Text = "Audio Channels (max.8)";
+            ShowState("\u25A0 DISCONNECTED");
+            _lblResolution.Text = _lblTimestamp.Text = "-";
+            _lblAudiochannels.Text = "";
             ResetBandwidth();
+            KeepDisplayOn(false);
         }
 
-        // Try complete initialization: devices can fail in Init/Play, not just construction.
-        private void EnsureAudioInit(int sampleRate, int channels)
+        private void ShowState(string text, bool warning = false)
         {
-            if (_audioPermanentlyDisabled) return;
-            if (_audioInitDone && sampleRate == _inputSampleRate && channels == _inputChannels) return;
-            _waveOut?.Stop();
-            _waveOut?.Dispose();
-            _waveOut = null;
-            _audioBuffer = null;
-            _audioInitDone = false;
-            _inputSampleRate = sampleRate;
-            _inputChannels = channels;
-            int outChannels = 2; // Mono selection is always sent to both stereo outputs.
-            for (int attempt = 0; attempt < 3; attempt++)
-            {
-                IWavePlayer? player = null;
-                try
-                {
-                    bool useFloat = attempt == 0;
-                    var format = useFloat ? WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, outChannels)
-                        : new WaveFormat(sampleRate, 16, outChannels);
-                    var buffer = new BufferedWaveProvider(format)
-                    {
-                        BufferDuration = TimeSpan.FromMilliseconds(250),
-                        DiscardOnBufferOverflow = true,
-                        ReadFully = true
-                    };
-                    player = attempt < 2 ? new WasapiOut(AudioClientShareMode.Shared, false, 100)
-                        : new WaveOutEvent { DesiredLatency = 150 };
-                    player.Init(buffer);
-                    player.Play();
-                    _waveOut = player;
-                    _audioBuffer = buffer;
-                    _deviceAcceptsFloat = useFloat;
-                    _audioInitDone = true;
-                    return;
-                }
-                catch (Exception ex) { player?.Dispose(); Debug.WriteLine("Audio init: " + ex); }
-            }
-            _audioPermanentlyDisabled = true;
+            _lblConnected.Text = text;
+            _lblConnected.ForeColor = warning ? Theme.Warning : Theme.Text;
         }
+
+        [DllImport("kernel32.dll")]
+        private static extern uint SetThreadExecutionState(uint flags);
+
+        // While a source is connected neither the screen nor the PC goes to sleep.
+        private static void KeepDisplayOn(bool on) => SetThreadExecutionState(on ? 0x80000003u : 0x80000000u);
 
         private void ProcessAudio(OMTMediaFrame frame)
         {
@@ -443,34 +495,9 @@ namespace OMTplay
                             _inputPeaks[channel] = Math.Max(_inputPeaks[channel], Math.Abs(value));
                     }
             }
-            EnsureAudioInit(sampleRate, channels);
-            if (_audioBuffer == null) return;
-            int selection = _audioSelection; // Snapshot once per packet, so L/R change together.
-            if (_activeAudioSelection != selection)
-            {
-                _audioBuffer.ClearBuffer();
-                _activeAudioSelection = selection;
-            }
-            var interleaved = RouteAudio(planar, channels, samples, selection);
-            byte[] bytes = new byte[interleaved.Length * (_deviceAcceptsFloat ? 4 : 2)];
-            if (_deviceAcceptsFloat) Buffer.BlockCopy(interleaved, 0, bytes, 0, bytes.Length);
-            else FloatInterleavedToPcm16Bytes(interleaved, bytes);
-            _audioBuffer.AddSamples(bytes, 0, bytes.Length);
-        }
-
-
-        // Convert float [-1..1] -> 16-bit PCM
-        private static void FloatInterleavedToPcm16Bytes(float[] interleaved, byte[] dest)
-        {
-            int di = 0;
-            for (int i = 0; i < interleaved.Length; i++)
-            {
-                float f = interleaved[i];
-                if (f > 1f) f = 1f; else if (f < -1f) f = -1f;
-                short s = (short)(f * 32767f);
-                dest[di++] = (byte)(s & 0xFF);
-                dest[di++] = (byte)((s >> 8) & 0xFF);
-            }
+            // The selection is taken once per packet, so L and R change together.
+            _audio.Write(RouteAudio(planar, channels, samples, _audioSelection), sampleRate);
+            Interlocked.Exchange(ref _lastFrameTick, Environment.TickCount64);
         }
 
         private void AudioSelectionChanged(object? sender, EventArgs e)
@@ -510,7 +537,7 @@ namespace OMTplay
                         receiver.Receive(OMTFrameType.Audio, 0, ref frame); i++)
                     {
                         try { ProcessAudio(frame); }
-                        catch (Exception ex) { Debug.WriteLine("Audio: " + ex); _audioPermanentlyDisabled = true; }
+                        catch (Exception ex) { AppLog.Error("Audio", ex); }
                     }
                     if (ct.IsCancellationRequested) break;
                     if (receiver.Receive(OMTFrameType.Video, 20, ref frame))
@@ -520,22 +547,9 @@ namespace OMTplay
                 }
                 catch (Exception ex)
                 {
-                    if (!ct.IsCancellationRequested)
-                    {
-                        Debug.WriteLine("Receive: " + ex);
-                        try
-                        {
-                            BeginInvoke(new Action(() =>
-                            {
-                                if (ct.IsCancellationRequested) return;
-                                Disconnect();
-                                MessageBox.Show(this, "Receive error: " + ex.Message, "OMT Error",
-                                    MessageBoxButtons.OK, MessageBoxIcon.Error);
-                            }));
-                        }
-                        catch (InvalidOperationException) { }
-                    }
-                    break;
+                    // Keep trying: the state line shows NO SIGNAL, playback goes on when it works again.
+                    AppLog.Error("OMT receive", ex);
+                    ct.WaitHandle.WaitOne(500);
                 }
             }
         }
@@ -546,7 +560,9 @@ namespace OMTplay
         {
             if (frame.Data == IntPtr.Zero || frame.Width <= 0 || frame.Height <= 0) return;
             if (frame.DataLength < (long)Math.Abs(frame.Stride) * frame.Height) return;
-            _videoBox.Submit(frame.Data, frame.Width, frame.Height, frame.Stride, frame.FrameRateN, frame.FrameRateD);
+            _videoBox.Submit(frame.Data, frame.Width, frame.Height, frame.Stride, frame.FrameRateN, frame.FrameRateD,
+                IsInterlaced(frame));
+            Interlocked.Exchange(ref _lastFrameTick, Environment.TickCount64);
             lock (_frameLock)
             {
                 _pendingLabels = true;
@@ -557,33 +573,54 @@ namespace OMTplay
 
         private void ReceiveNdiLoop(NdiReceiver receiver, CancellationToken ct)
         {
-            try
+            while (!ct.IsCancellationRequested)
             {
-                while (!ct.IsCancellationRequested)
+                try
+                {
                     receiver.Capture(QueueVideoFrame, (data, rate, channels, samples) =>
                     {
                         try { ProcessPlanarAudio(data, rate, channels, samples); }
-                        catch (Exception ex) { Debug.WriteLine(ex); _audioPermanentlyDisabled = true; }
+                        catch (Exception ex) { AppLog.Error("Audio", ex); }
                     });
-            }
-            catch (Exception ex)
-            {
-                if (ct.IsCancellationRequested) return;
-                try
-                {
-                    BeginInvoke(new Action(() =>
-                    {
-                        if (ct.IsCancellationRequested) return;
-                        Disconnect();
-                        MessageBox.Show(this, ex.Message, "NDI receive error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    }));
                 }
-                catch (InvalidOperationException) { }
+                catch (Exception ex)
+                {
+                    AppLog.Error("NDI receive", ex);
+                    ct.WaitHandle.WaitOne(500);
+                }
+            }
+        }
+
+        // Signal there or not. NDI reports its connections (a source with a still picture may send
+        // nothing for a while); OMT: neither picture nor sound for 2 s.
+        private void UpdateSignal()
+        {
+            if (!IsConnected) return;
+            long now = Environment.TickCount64, last = Interlocked.Read(ref _lastFrameTick);
+            bool recent = last != 0 && now - last < SignalTimeoutMs;
+            bool signal = recent || last != 0 && _ndiReceiver?.HasConnection == true;
+            if (signal)
+            {
+                if (_hadSignal && !_signalLost) return;
+                AppLog.Write((_signalLost ? "signal back " : "signal ") + _connectedAddress);
+                _hadSignal = true;
+                _signalLost = false;
+                ShowState("\u25CF CONNECTED   " + _connectedAddress);
+            }
+            else if (!_signalLost && now - Math.Max(last, _connectedAt) >= SignalTimeoutMs)
+            {
+                AppLog.Write("no signal " + _connectedAddress);
+                _signalLost = true;
+                _receivedChannels = 0;
+                _lblAudiochannels.Text = "";
+                ShowState("\u26A0 NO SIGNAL   " + _connectedAddress, warning: true);
             }
         }
 
         private void DisplayLatestFrame()
         {
+            _lblClock.Text = DateTime.Now.ToString("ddd, d MMM yyyy HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+            UpdateSignal();
             UpdateBandwidth();
             Span<float> peaks = stackalloc float[8];
             int channels;
@@ -604,7 +641,9 @@ namespace OMTplay
                 }
             }
             if (_receivedChannels > 0)
-                _lblAudiochannels.Text = $"Received audio channels: {_receivedChannels}";
+                _lblAudiochannels.Text = _receivedChannels == 1 ? "1 channel received" : $"{_receivedChannels} channels received";
+            string output = _audio.State;
+            _lblAudioState.Text = _audio.Failed ? "\u26A0 " + output : "Output: " + (output.Length > 0 ? output : "Windows default");
         }
 
 
@@ -616,6 +655,7 @@ namespace OMTplay
             _discoveryTimer.Stop();
             _displayTimer.Stop();
             Disconnect();
+            _audio.Dispose();
             _ndiDiscovery?.Dispose();
             _sourceTip.Dispose();
             _discoveryTimer.Dispose();
@@ -638,7 +678,8 @@ namespace OMTplay
             long totalSeconds = timestamp / 10_000_000;
             long remainder = timestamp % 10_000_000;
 
-            int hours = (int)(totalSeconds / 3600);
+            // NDI counts from 1970 when the sender sets no timecode: show the time of day.
+            int hours = (int)(totalSeconds / 3600 % 24);
             int minutes = (int)((totalSeconds % 3600) / 60);
             int seconds = (int)(totalSeconds % 60);
 
@@ -649,10 +690,16 @@ namespace OMTplay
         }
 
         // --- Video: Format resolution and framerate for display ---
+        public static bool IsInterlaced(OMTMediaFrame frame) =>
+            (frame.Flags & OMTVideoFlags.Interlaced) != 0;
+
         private static string FormatResolution(OMTMediaFrame frame)
         {
             double fps = frame.FrameRateD != 0 ? (double)frame.FrameRateN / frame.FrameRateD : 0;
-            string res = $"{frame.Height}p";
+            // Interlaced is named by its field rate: 25 frames/s → 1080i50.
+            bool interlaced = IsInterlaced(frame);
+            if (interlaced) fps *= 2;
+            string res = $"{frame.Height}{(interlaced ? "i" : "p")}";
             string fpsStr = fps > 0 ? $"{Math.Round(fps)}" : "?";
             return $"{res}{fpsStr}";
         }
@@ -663,6 +710,17 @@ namespace OMTplay
             settingForm.ShowDialog(this);
         }
 
+        private void HelpClick(object? sender, EventArgs e)
+        {
+            using var help = new ApiHelpForm(Properties.Settings.Default.ApiPort);
+            help.ShowDialog(this);
+        }
+
+        private void HeaderPaint(object? sender, PaintEventArgs e)
+        {
+            using var line = new Pen(Theme.Line);
+            e.Graphics.DrawLine(line, 0, _header.Height - 1, _header.Width, _header.Height - 1);
+        }
 
     }
 }

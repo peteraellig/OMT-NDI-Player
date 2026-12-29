@@ -55,6 +55,7 @@ internal static class NdiNative
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] internal static extern IntPtr NDIlib_recv_create_v3(ref ReceiveSettings settings);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] internal static extern void NDIlib_recv_destroy(IntPtr receiver);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] internal static extern int NDIlib_recv_capture_v2(IntPtr receiver, ref Video video, ref Audio audio, IntPtr metadata, uint timeout);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] internal static extern int NDIlib_recv_get_no_connections(IntPtr receiver);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] internal static extern void NDIlib_recv_free_video_v2(IntPtr receiver, ref Video video);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] internal static extern void NDIlib_recv_free_audio_v2(IntPtr receiver, ref Audio audio);
 }
@@ -97,7 +98,7 @@ public sealed class NdiReceiver : IDisposable
         NdiNative.Initialize();
         var name = Marshal.StringToCoTaskMemUTF8(source.Name);
         var url = Marshal.StringToCoTaskMemUTF8(source.Url);
-        var receiverName = Marshal.StringToCoTaskMemUTF8("OMTplay");
+        var receiverName = Marshal.StringToCoTaskMemUTF8(Form1.AppTitle);
         try
         {
             var settings = new NdiNative.ReceiveSettings
@@ -125,7 +126,9 @@ public sealed class NdiReceiver : IDisposable
                 int stride = v.Stride == 0 ? checked(v.Width * 4) : v.Stride;
                 video(new OMTMediaFrame { Width = v.Width, Height = v.Height, Stride = stride,
                     Data = v.Data, DataLength = checked(Math.Abs(stride) * v.Height),
-                    FrameRateN = v.RateN, FrameRateD = v.RateD, Timestamp = Math.Max(0, v.Timecode) });
+                    FrameRateN = v.RateN, FrameRateD = v.RateD, Timestamp = Math.Max(0, v.Timecode),
+                    // AllowFields=false: interlaced arrives as woven frames (frame_format_type 0).
+                    Flags = v.FrameFormat == 0 ? OMTVideoFlags.Interlaced : OMTVideoFlags.None });
             }
             finally { NdiNative.NDIlib_recv_free_video_v2(handle, ref v); }
         }
@@ -144,8 +147,13 @@ public sealed class NdiReceiver : IDisposable
             }
             finally { NdiNative.NDIlib_recv_free_audio_v2(handle, ref a); }
         }
-        else if (type == 4) throw new IOException("NDI connection lost.");
+        // Connection lost: NDI connects again by itself when the source is back (tested by
+        // stopping and starting a sender). Giving up here ended the playback for good.
+        else if (type == 4) Thread.Sleep(20);
     }
+    /// <summary>False while the source is off or not reachable. Safe beside Capture.</summary>
+    public bool HasConnection => handle != IntPtr.Zero && NdiNative.NDIlib_recv_get_no_connections(handle) > 0;
+
     // Only called after the capture thread has stopped.
     public void Dispose()
     {

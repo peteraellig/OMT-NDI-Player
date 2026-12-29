@@ -7,16 +7,30 @@ public partial class ApiHelpForm : Form
     public ApiHelpForm(int port)
     {
         InitializeComponent();
+        Load += (_, _) => { Theme.StyleTitleBar(this); helpText.Select(0, 0); ActiveControl = closeButton; };
         helpText.Text = $"""
-            OMTplay HTTP API
+            KEYS
+            N          Next source.
+            P          Previous source.
+            F          Fullscreen on/off (or double-click the picture).
+            Esc        Leave fullscreen.
+            Enter      In the source field: connect. An address such as omt://192.168.1.20:6400 can be typed there.
 
-            In Settings, select "API enabled (network)", set the port and click SAVE. Changes take effect immediately. The API listens on all network interfaces while OMTplay is running and the API is enabled.
+            WHEN A SOURCE DISAPPEARS
+            The last picture stays and the state line shows NO SIGNAL. Playback continues by itself when the source is back.
+
+            LOG FILES
+            %LocalAppData%\OMTplay: omtplay.log (connections, signal, audio device, errors) and video-stats.log (picture statistics).
+
+            REMOTE CONTROL (HTTP API)
+
+            In Settings, select "API enabled (network)", set the port and click SAVE. Changes take effect immediately. The API listens on all network interfaces while the player is running and the API is enabled.
 
             REQUEST (HTTP GET)
             On this PC:
             http://127.0.0.1:{port}/api/?Function=next
 
-            From another device, replace 127.0.0.1 with the IP address of the OMTplay PC. The port must be accessible over the network.
+            From another device, replace 127.0.0.1 with the IP address of the player PC. The port must be accessible over the network.
 
             COMMANDS
             prev       Select and connect the previous source.

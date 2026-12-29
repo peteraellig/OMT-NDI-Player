@@ -7,7 +7,7 @@ using OMTplay;
 internal static class Program
 {
     const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
-    static object? Call(Form1 f, string name, params object[] args) => typeof(Form1).GetMethod(name, Private)!.Invoke(f, args);
+    static object? Call(Form1 f, string name, params object[] args) => typeof(Form1).GetMethod(name, Private, args.Select(a => a.GetType()).ToArray())!.Invoke(f, args);
     static T Field<T>(Form1 f, string name) => (T)typeof(Form1).GetField(name, Private)!.GetValue(f)!;
     static void Check(bool value, string message) { if (!value) throw new Exception(message); Console.WriteLine("PASS " + message); }
 
@@ -17,36 +17,15 @@ internal static class Program
         try
         {
             ApplicationConfiguration.Initialize();
+            // Parts with their own senders; they can run side by side.
+            if (args.Contains("--import")) { SignalTests.ImportSettings(); return 0; }
+            if (args.Contains("--audio")) { SignalTests.AudioClock(); SignalTests.AudioDevice(); return 0; }
+            if (args.Contains("--restart-omt")) { SignalTests.SourceRestart(ndi: false); return 0; }
+            if (args.Contains("--restart-ndi")) { SignalTests.SourceRestart(ndi: true); return 0; }
+            if (args.Length == 2 && args[0] == "--shots") { SignalTests.Shots(args[1]); return 0; }
             using var form = new Form1();
             try
             {
-                // Regression: a second stereo packet must reuse the same output device.
-                Call(form, "EnsureAudioInit", 48000, 2);
-                var output = Field<IWavePlayer?>(form, "_waveOut");
-                Check(output != null, "Audio output initialized");
-                Check(Field<bool>(form, "_audioInitDone"), "Stereo initialization completes");
-                for (int i = 0; i < 100; i++) Call(form, "EnsureAudioInit", 48000, 2);
-                Check(ReferenceEquals(output, Field<IWavePlayer>(form, "_waveOut")), "100 stereo packets reuse output");
-                Call(form, "EnsureAudioInit", 44100, 8);
-                Check(!ReferenceEquals(output, Field<IWavePlayer>(form, "_waveOut")), "Format change recreates output");
-                Check(Field<BufferedWaveProvider>(form, "_audioBuffer").WaveFormat.SampleRate == 44100, "New sample rate applied");
-
-                // Test exact sample routing with a buffer disconnected from the audio device.
-                var buffer = new BufferedWaveProvider(WaveFormat.CreateIeeeFloatWaveFormat(44100, 2));
-                typeof(Form1).GetField("_audioBuffer", Private)!.SetValue(form, buffer);
-                typeof(Form1).GetField("_deviceAcceptsFloat", Private)!.SetValue(form, true);
-                typeof(Form1).GetField("_audioSelection", Private)!.SetValue(form, 3);
-                var data = Marshal.AllocHGlobal(8 * 2 * 4);
-                try
-                {
-                    float[] samples = Enumerable.Range(0, 16).Select(i => i / 100f).ToArray();
-                    Marshal.Copy(samples, 0, data, samples.Length);
-                    Call(form, "ProcessAudio", new OMTMediaFrame { Data = data, DataLength = 64, Channels = 8, SamplesPerChannel = 2, SampleRate = 44100 });
-                    byte[] bytes = new byte[16]; buffer.Read(bytes, 0, 16);
-                    var actual = new float[4]; Buffer.BlockCopy(bytes, 0, actual, 0, 16);
-                    Check(actual.SequenceEqual(new[] { .12f, .14f, .13f, .15f }), "CH7/8 planar audio routes correctly");
-                }
-                finally { Marshal.FreeHGlobal(data); }
                 TestBitmap();
                 TestRouting();
                 TestEightChannelMeter(form);
@@ -67,12 +46,11 @@ internal static class Program
     static void TestEightChannelMeter(Form1 form)
     {
         Call(form, "Disconnect");
-        // Metering must work even without an output device, and before the stereo/mono routing.
-        typeof(Form1).GetField("_audioPermanentlyDisabled", Private)!.SetValue(form, true);
+        // Metering must work before the stereo/mono routing.
         float[] planar = Enumerable.Range(1, 8).SelectMany(c => new[] { c / 10f, -c / 10f }).ToArray();
         Call(form, "ProcessPlanarAudio", planar, 48000, 8, 2);
         Check(Field<float[]>(form, "_inputPeaks").SequenceEqual(Enumerable.Range(1, 8).Select(c => c / 10f)),
-            "Eight independent input peaks work without playback device");
+            "Eight independent input peaks reach the meter");
         Call(form, "DisplayLatestFrame");
         var meter = Field<AudioLevelMeter>(form, "_audioMeter");
         var levels = (float[])typeof(AudioLevelMeter).GetField("levels", Private)!.GetValue(meter)!;
@@ -134,7 +112,12 @@ internal static class Program
                 if (function == "next") Check(sources.SelectedIndex == 1, "API next changes source");
                 if (function == "prev") Check(sources.SelectedIndex == 0, "API prev changes source");
                 if (function.StartsWith("full")) Check(Field<bool>(form, "_isFullscreen") == (function == "fullOn"), "API fullscreen command is idempotent");
+                if (function == "fullOn") Check(form.MaximumSize == Size.Empty, "Fullscreen lifts the fixed window size");
             }
+            var fixedSize = Field<Size>(form, "_windowSize");
+            if (fixedSize == Size.Empty) Console.WriteLine("SKIP fixed window size (form not loaded)");
+            else Check(!form.MaximizeBox && form.Size == fixedSize && form.MinimumSize == fixedSize && form.MaximumSize == fixedSize,
+                "Window back to its one fixed size after fullscreen, no maximise");
             const string password = "Test &+?ä=42";
             Check(Pump(form.ConfigureApiAsync(true, port, password)), "Password applies without changing port");
             using (var response = Request("next")) Check((int)response.StatusCode == 401 && sources.SelectedIndex == 0, "Missing password rejects command without switching source");
@@ -229,11 +212,10 @@ internal static class Program
             {
                 Call(form, "ChangeSource", i % 2 == 0 ? 1 : -1);
                 deadline = DateTime.UtcNow.AddSeconds(6);
-                while ((Field<Bitmap?>(form, "_pendingBitmap") == null || Field<int>(form, "_receivedChannels") == 0)
-                    && DateTime.UtcNow < deadline) Thread.Sleep(50);
-                Check(Field<Bitmap?>(form, "_pendingBitmap") != null && Field<int>(form, "_receivedChannels") > 0
-                    && Field<bool>(form, "_isFullscreen"), $"Mixed switch {i + 1}: video/audio received, fullscreen retained");
-                Check(Field<bool>(form, "_audioInitDone") && !Field<bool>(form, "_audioPermanentlyDisabled"), "Shared audio playback initialized");
+                bool Received() => Field<string>(form, "_pendingResolution") != "-" && Field<int>(form, "_receivedChannels") > 0;
+                while (!Received() && DateTime.UtcNow < deadline) Thread.Sleep(50);
+                Check(Received() && Field<bool>(form, "_isFullscreen"), $"Mixed switch {i + 1}: video/audio received, fullscreen retained");
+                Check(Field<AudioOutput>(form, "_audio").IsOpen, "Shared audio playback initialized");
             }
             Call(form, "Disconnect");
             Check(Field<NdiReceiver?>(form, "_ndiReceiver") == null && Field<OMTReceive?>(form, "_receiver") == null, "Both receiver types cleanly disconnected");
@@ -285,6 +267,21 @@ internal static class Program
             Check(reversed[0] == 255 && reversed[10] == 255, "Negative stride uses valid row addresses");
         }
         finally { Marshal.FreeHGlobal(data); }
+
+        // Interlaced: 1×4 woven picture, rows 0..3 marked 10,20,30,40 → top field 10,30, bottom 20,40.
+        var woven = Marshal.AllocHGlobal(16);
+        try
+        {
+            Marshal.Copy(new byte[] { 10,0,0,0, 20,0,0,0, 30,0,0,0, 40,0,0,0 }, 0, woven, 16);
+            var field = typeof(VideoView).GetMethod("CopyField", BindingFlags.Static | BindingFlags.NonPublic)!;
+            var top = new byte[8]; var bottom = new byte[8];
+            field.Invoke(null, new object[] { woven, 1, 4, 4, 0, top });
+            field.Invoke(null, new object[] { woven, 1, 4, 4, 1, bottom });
+            Check(top[0] == 10 && top[4] == 30 && bottom[0] == 20 && bottom[4] == 40, "Interlaced picture split into top/bottom fields");
+            var flagged = new OMTMediaFrame { Flags = OMTVideoFlags.Interlaced };
+            Check(Form1.IsInterlaced(flagged) && !Form1.IsInterlaced(new OMTMediaFrame()), "OMT interlaced flag recognised");
+        }
+        finally { Marshal.FreeHGlobal(woven); }
     }
 
     static void TestNetwork()
