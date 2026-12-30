@@ -2,6 +2,8 @@
 
 A Windows desktop player for **Open Media Transport (OMT)** and **NDI** sources, built with C# and Windows Forms. Until version 1.1.0.9 it was called OMT / NDI Player (OMTplay). To play files there is a separate program, the [FastVideo Media Player](https://github.com/peteraellig/fast-video-player).
 
+![FastVideo OMT Player 1.1.0.10 playing a fireplace video from an OMT source with audio level meters](fastvideo-omt-player.png)
+
 **[Download FastVideo OMT Player 1.1.0.10 for Windows x64](https://github.com/peteraellig/OMT-NDI-Player/releases/download/v1.1.0.10/FastVideoOMTPlayer-Setup-1.1.0.10.exe)**
 
 Version 1.1.0.10 introduces a redesigned interface and fixes problems with audio, reconnection and saved settings. **NDI playback is still supported.** See the [release notes](RELEASE-NOTES.md) for details.
