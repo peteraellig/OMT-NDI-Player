@@ -2,7 +2,9 @@
 
 A Windows desktop player for **Open Media Transport (OMT)** and **NDI** sources, built with C# and Windows Forms. Until version 1.1.0.9 it was called OMT / NDI Player (OMTplay). To play files there is a separate program, the [FastVideo Media Player](https://github.com/peteraellig/fast-video-player).
 
-![Player window, version 1.1.0.3](OMTplay/omtplay.png)
+**[Download FastVideo OMT Player 1.1.0.10 for Windows x64](https://github.com/peteraellig/OMT-NDI-Player/releases/download/v1.1.0.10/FastVideoOMTPlayer-Setup-1.1.0.10.exe)**
+
+Version 1.1.0.10 introduces a redesigned interface and fixes problems with audio, reconnection and saved settings. **NDI playback is still supported.** See the [release notes](RELEASE-NOTES.md) for details.
 
 ## Download
 
@@ -12,6 +14,7 @@ Version **1.1.0.10** supports Windows 10 (1809 or later) and Windows 11, x64. Th
 
 ## Features
 
+- Video output follows the monitor refresh rate, introduced in version 1.1.0.7.
 - Discover OMT and NDI sources in one list and play video with audio.
 - Switch sources with **N** (next) and **P** (previous), including in fullscreen.
 - A source that disappears is shown as NO SIGNAL and comes back by itself; the last picture stays meanwhile.
@@ -100,6 +103,11 @@ Install **Inno Setup 7**, then run:
 ```
 
 The script publishes a self-contained x64 application and builds `artifacts/installer/FastVideoOMTPlayer-Setup-<version>.exe`. It prints the SHA-256 checksum. An alternative compiler path can be supplied through `-InnoCompiler`.
+
+## License
+
+The FastVideo OMT Player application source code is released under the [MIT License](LICENSE).
+Copyright (c) 2026 Peter Aellig / Nicos Manadis.
 
 ## Credits and third-party notices
 
