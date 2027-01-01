@@ -104,12 +104,28 @@ public sealed class NdiReceiver : IDisposable
             var settings = new NdiNative.ReceiveSettings
             {
                 Source = new() { Name = name, Url = url }, ColorFormat = 0,
-                Bandwidth = lowBandwidth ? 0 : 100, AllowFields = false, Name = receiverName
+                Bandwidth = lowBandwidth ? 0 : 100, AllowFields = true, Name = receiverName
             };
             handle = NdiNative.NDIlib_recv_create_v3(ref settings);
             if (handle == IntPtr.Zero) throw new InvalidOperationException("Cannot create NDI receiver.");
         }
         finally { Marshal.FreeCoTaskMem(name); Marshal.FreeCoTaskMem(url); Marshal.FreeCoTaskMem(receiverName); }
+    }
+
+    private byte[] woven = [];
+    private int topField;   // size of the top field that waits for its bottom field
+
+    /// <summary>Puts a field into its lines of the whole picture; true when that completes a frame.</summary>
+    private bool Weave(in NdiNative.Video v, int stride)
+    {
+        int row = v.Width * 4, size = row * v.Height;
+        bool top = v.FrameFormat == 2;
+        if (!top && topField != size) return false;   // started in the middle
+        if (woven.Length != size * 2) woven = GC.AllocateArray<byte>(size * 2, pinned: true);
+        for (int y = 0; y < v.Height; y++)
+            Marshal.Copy(IntPtr.Add(v.Data, y * stride), woven, (y * 2 + (top ? 0 : 1)) * row, row);
+        topField = top ? size : 0;
+        return !top;
     }
 
     // Callbacks consume/copy the data synchronously, before returning the frame to NDI.
@@ -124,10 +140,19 @@ public sealed class NdiReceiver : IDisposable
             {
                 if (v.FourCC != 0x41524742 && v.FourCC != 0x58524742) return; // BGRA/BGRX
                 int stride = v.Stride == 0 ? checked(v.Width * 4) : v.Stride;
+                if (v.FrameFormat is 2 or 3)
+                {
+                    if (Weave(v, stride)) video(new OMTMediaFrame { Width = v.Width, Height = v.Height * 2, Stride = v.Width * 4,
+                        Data = Marshal.UnsafeAddrOfPinnedArrayElement(woven, 0), DataLength = v.Width * 8 * v.Height,
+                        FrameRateN = v.RateN, FrameRateD = v.RateD, Timestamp = Math.Max(0, v.Timecode), Flags = OMTVideoFlags.Interlaced });
+                    return;
+                }
                 video(new OMTMediaFrame { Width = v.Width, Height = v.Height, Stride = stride,
                     Data = v.Data, DataLength = checked(Math.Abs(stride) * v.Height),
                     FrameRateN = v.RateN, FrameRateD = v.RateD, Timestamp = Math.Max(0, v.Timecode),
-                    // AllowFields=false: interlaced arrives as woven frames (frame_format_type 0).
+                    // AllowFields=true: interlaced arrives as woven frames (frame_format_type 0) or as single
+                    // fields (2, 3), woven above. With false, NDI blends both fields of 1080i50 into 25
+                    // progressive pictures (measured with 6.3.2): half of the motion was lost.
                     Flags = v.FrameFormat == 0 ? OMTVideoFlags.Interlaced : OMTVideoFlags.None });
             }
             finally { NdiNative.NDIlib_recv_free_video_v2(handle, ref v); }

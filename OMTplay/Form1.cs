@@ -93,6 +93,8 @@ namespace OMTplay
             KeyPreview = true;
 
             FormClosing += Form1_FormClosing;
+            Shown += (_, _) => StartUpdateCheck();
+            _lblVersion.Click += ShowUpdate;
 
         }
 
@@ -154,6 +156,7 @@ namespace OMTplay
             if (!_isFullscreen) // Verwende _isFullscreen statt Properties.Settings.Default.StartFullscreen
             {
                 _isFullscreen = true; // Setze den lokalen Zustand auf true
+                StopUpdateCheck();
                 _oldBorderStyle = this.FormBorderStyle;
                 _oldBounds = this.Bounds;
                 _videoBounds = _videoBox.Bounds;
@@ -185,6 +188,7 @@ namespace OMTplay
                 if (_windowSize != Size.Empty) { Size = _windowSize; MinimumSize = MaximumSize = _windowSize; }
                 if (_cursorHidden) { Cursor.Show(); _cursorHidden = false; }
                 this.PerformLayout();
+                StartUpdateCheck();
             }
         }
 
@@ -240,7 +244,7 @@ namespace OMTplay
         {
             string version = Application.ProductVersion.Split('+')[0];
             Text = AppTitle;
-            _lblVersion.Text = $"version {version} | Peter Aellig";
+            _lblVersion.Text = _normalVersionText = $"version {version} | Peter Aellig";
             Theme.StyleTitleBar(this);
             LockWindowSize();
             CenterToScreen();
@@ -650,6 +654,8 @@ namespace OMTplay
         // --- Connection: Cleanup on form closing ---
         private async void Form1_FormClosing(object? sender, FormClosingEventArgs e)
         {
+            _closingPlayer = true;
+            StopUpdateCheck();
             var api = _api;
             _api = null;
             _discoveryTimer.Stop();
